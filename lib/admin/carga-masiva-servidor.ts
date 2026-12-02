@@ -1,5 +1,7 @@
 import "server-only";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
+
+type SupabaseCliente = Awaited<ReturnType<typeof crearClienteServidor>>;
 import { refrescarIndicadores } from "@/lib/catalogo";
 import { hoyColombia } from "@/lib/fechas";
 import { DEPARTAMENTOS } from "@/lib/departamentos";
@@ -63,7 +65,7 @@ for (const d of DEPARTAMENTOS) {
 DEPTOS.set("bogota", "11");
 DEPTOS.set("san andres", "88");
 
-type Listas = {
+export type Listas = {
   fuentes: Map<string, string>;
   /** Nombre normalizado de las fuentes inactivas → nombre registrado. */
   fuentesInactivas: Map<string, string>;
@@ -73,10 +75,11 @@ type Listas = {
   existentes: Set<string>;
 };
 
-const claveDuplicado = (nombre: string, entidad: string) => `${normalizar(nombre)}\u0000${normalizar(entidad)}`;
+export const claveDuplicado = (nombre: string, entidad: string) => `${normalizar(nombre)}\u0000${normalizar(entidad)}`;
 
-async function leerListas(): Promise<Listas> {
-  const supabase = await crearClienteServidor();
+/** `cliente`: por defecto la sesión del administrador; la vía del agente (RF-121) pasa el de servicio. */
+export async function leerListas(cliente?: SupabaseCliente): Promise<Listas> {
+  const supabase = cliente ?? (await crearClienteServidor());
   const [fuentes, categorias, paises, monedas, convocatorias] = await Promise.all([
     supabase.from("fuentes").select("id, nombre, activa"),
     supabase.from("categorias").select("id, nombre").eq("activa", true),
@@ -121,7 +124,7 @@ function requisitos(valor: string | undefined, tipo: TipoRequisito) {
  * de traducción de la fila; si no hay, `validarFicha` añade el primero que
  * encuentre entre filas (p. ej. apertura después del cierre).
  */
-function traducirFila(
+export function traducirFila(
   c: Record<string, string>,
   listas: Listas,
   hoy: string,

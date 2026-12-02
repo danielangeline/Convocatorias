@@ -62,6 +62,9 @@ const PREFIJOS: [string, Regla][] = [
   // Sprint 2 paso 4: catálogo de la empresa (RN-33) e indicadores públicos (RF-44).
   ["/api/convocatorias", EMPRESA],
   ["/api/indicadores", { tipo: "publica" }],
+  // Sesión 046 · Vía del agente de búsqueda (CU-52): sin sesión, protegida por su
+  // clave en el propio endpoint (RNF-38). La clave no abre ninguna otra ruta.
+  ["/api/agente", { tipo: "publica" }],
   // Sprint 3: proyectos de la empresa (RN-30), incluidas sus sugerencias
   // (/api/proyectos/[id]/sugerencias, CU-10), y la creación con IA
   // (/api/proyectos/estructurar y /api/proyectos/transcribir, CU-43).

@@ -38,6 +38,7 @@ Heredado de la sección 6 del alcance inicial y ahora **operativo**: el document
 | **Propietario de la plataforma** *(nuevo v6)* | Un único administrador designado fuera de la aplicación (RN-31). Además de todo lo del Administrador, es el único que invita administradores y revoca su acceso | CU-41, más los del Administrador |
 | **Reloj del sistema** | pg_cron: cierre de convocatorias, vencimiento de suscripciones, reinicio mensual de créditos | CU-06, CU-32, CU-35 |
 | **Servicio de IA (API de OpenAI)** *(mod. v6, sesión 026: antes Claude API)* | Actor externo. Recibe el contexto de generación y devuelve el documento base | CU-33 |
+| **Agente de búsqueda** *(nuevo v6, sesión 046)* | Actor de sistema: rutina programada de Claude que cada 2 días busca convocatorias financieras en fuentes oficiales de cualquier país y las entrega por `/api/agente` con una clave de servicio; publica solo lo que cumple RN-01 (RN-42) | CU-52 |
 | **Pasarela de pagos** | Actor externo, fase de evolución | CU-28, CU-29 |
 
 ---

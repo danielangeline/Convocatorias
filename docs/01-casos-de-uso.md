@@ -177,6 +177,17 @@
 | **Postcondiciones** | El tema y el menú se recuerdan en este navegador; los datos de la cuenta no cambian desde aquí |
 
 
+#### CU-52 · Buscar y publicar convocatorias con el agente de búsqueda (automático) *(nuevo v6, sesión 046)*
+
+| Campo | Contenido |
+|---|---|
+| **Actor** | Agente de búsqueda (rutina programada de Claude, actor de sistema) |
+| **Descripción** | Mantener el catálogo al día sin trabajo manual: cada 2 días el agente busca convocatorias financieras abiertas en fuentes oficiales de cualquier país y entrega las nuevas, con su TDR, para que se publiquen solas (RN-42) |
+| **Precondiciones** | La vía del agente está configurada (RNF-38) y la rutina tiene la clave |
+| **Flujo principal** | 1. La rutina se dispara (cada 2 días). 2. Pide `GET /api/agente/convocatorias/listas`: fuentes, categorías, países, monedas y las convocatorias que ya existen. 3. Busca en fuentes oficiales —entidades de gobierno, agencias de cooperación, bancos de desarrollo, fundaciones y programas internacionales de cualquier país— convocatorias abiertas con fecha de cierre futura, y descarta las que ya existen. 4. Para cada candidata confirma en la página oficial nombre, entidad, fechas, montos y moneda, países elegibles, requisitos y el enlace directo al TDR; lo que no encuentra lo deja vacío. 5. Entrega las nuevas en lotes de hasta 10 con `POST /api/agente/convocatorias`, con las claves de las columnas de la carga masiva (RF-118). 6. El sistema valida cada una igual que la carga masiva, registra la fuente si no existe, crea la convocatoria, descarga su TDR (RNF-37) y **la publica si cumple RN-01**. 7. El sistema responde por convocatoria: publicada, en borrador (y qué le falta), duplicada o rechazada (y por qué). 8. La rutina corrige lo rechazado si puede y termina con un informe: candidatas revisadas, publicadas, en borrador y descartadas |
+| **Flujos alternos** | 3a. No encuentra nuevas suficientes → entrega las que encontró; la meta de 30 por semana no obliga (RN-42). 6a. La categoría no existe → rechazada con el motivo; la lista válida está en el paso 2. 6b. El TDR no descarga (enlace roto, HTML, más de 20 MB) → queda en borrador con el motivo. 6c. Le falta algo de RN-01 (descripción, categoría, dos requisitos, cobertura si Colombia es elegible) → queda en borrador. 6d. Ya existe (mismo nombre y entidad) → duplicada, no se toca la existente. 6e. Clave ausente o equivocada → 401 y nada se escribe |
+| **Postcondiciones** | Convocatorias nuevas publicadas o en borrador, marcadas como cargadas por el agente; la entrega queda en `entregas_agente`. Nada existente cambia |
+
 #### CU-51 · Recorrido guiado de bienvenida *(nuevo v6, sesión 038)*
 
 | Campo | Contenido |
