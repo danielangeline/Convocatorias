@@ -1,190 +1,235 @@
+import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import {
-  ArrowRight,
-  BadgeCheck,
+  Bell,
   Building2,
-  CalendarClock,
   Check,
-  ClipboardCheck,
-  FileSearch,
+  CircleCheck,
   FileText,
-  HardHat,
-  Layers,
-  ListChecks,
-  PenLine,
-  Search,
-  Target,
-  UserPlus,
-  Users,
-  X,
+  GraduationCap,
+  Landmark,
+  MapPinCheck,
+  Radar,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
-import { LinkButton } from "@/components/ui/Button";
-import { Logo } from "@/components/shell/Logo";
-import { ThemeToggle } from "@/components/shell/ThemeToggle";
-import { ContadorAnimado } from "@/components/ContadorAnimado";
+import { LogoMarca } from "@/components/shell/Logo";
 import { PlanesPortada } from "@/components/landing/PlanesPortada";
+import { TarjetaAcceso } from "@/components/landing/TarjetaAcceso";
 import { haySesion } from "@/lib/auth";
 import { obtenerIndicadores } from "@/lib/catalogo";
 import { leerTarifas, listarPlanesDelRol } from "@/lib/suscripcion-servidor";
-import { nombreCortoPlan, planQueIncluye } from "@/lib/planes";
-import { TARIFAS_POR_DEFECTO, type FuncionPlan, type Plan, type TarifasIA } from "@/lib/types";
+import { nombreCortoPlan } from "@/lib/planes";
+import { cn, formatCOPCorto } from "@/lib/utils";
+import { TARIFAS_POR_DEFECTO, type Plan, type TarifasIA } from "@/lib/types";
 
 /**
- * Portada pública (CU-14, CU-36 · RF-44, RF-82, RF-84 · sesión 042).
+ * Portada pública con el diseño FundScout (CU-14, CU-36 · RF-44, RF-82, RF-84 · sesión 043).
  *
- * Enfocada en lo que gana la empresa. Reglas que no se rompen aquí:
- * - Ninguna convocatoria individual sin cuenta de empresa (RN-33): solo cifras agregadas.
+ * Reglas que no se rompen aquí:
+ * - Ninguna convocatoria real sin cuenta de empresa (RN-33). El buscador es una
+ *   vista ilustrativa, rotulada como tal, con datos de ejemplo.
  * - Las cifras son las reales del catálogo (RF-44); si no se pueden calcular, no se muestran.
- * - Los planes, sus precios, créditos y funciones se leen de la base (RF-82, RN-41).
+ * - Los planes de empresa, sus precios, créditos y funciones se leen de la base (RF-82, RN-41).
  * - La plataforma prepara; la postulación se radica en el portal oficial (RN-19).
- * - Nada de cifras de resultados: no se promete éxito ni se inventan testimonios.
+ * - Sin testimonios ni promesas de funciones que no existen.
  */
 
-const PROBLEMAS: { icono: LucideIcon; titulo: string; texto: string }[] = [
+export const metadata: Metadata = {
+  title: "FundScout · Financiación para su organización",
+  description: "Encuentre convocatorias de financiación y beneficios tributarios, y prepare su postulación.",
+};
+
+const ENLACES = [
+  ["#para-quien", "Para quién"],
+  ["#producto", "Plataforma"],
+  ["#financiacion", "Financiación"],
+  ["#consultores", "Consultores"],
+  ["#planes", "Planes"],
+] as const;
+
+const PERFILES = [
+  "Empresas",
+  "Fundaciones y ONG",
+  "Universidades y centros de I+D",
+  "Entidades territoriales",
+  "Emprendimientos",
+];
+
+const FUENTES = [
+  "Minciencias",
+  "Cámaras de comercio",
+  "Bancóldex y Findeter",
+  "CAF y BID",
+  "Cooperación internacional",
+  "Fondos regionales",
+  "Fundaciones privadas",
+];
+
+const PARA_QUIEN: { icono: LucideIcon; titulo: string; texto: string }[] = [
   {
-    icono: Layers,
-    titulo: "Convocatorias dispersas",
-    texto:
-      "Cada entidad publica en su propio portal, con su formato y su calendario. Revisarlos todos cada semana no cabe en la agenda de nadie.",
+    icono: Building2,
+    titulo: "Empresas",
+    texto: "Cofinanciación de I+D+i, beneficios tributarios y programas de cámaras de comercio.",
   },
   {
-    icono: FileSearch,
-    titulo: "Términos de referencia largos",
-    texto:
-      "Decenas de páginas para descubrir, al final, que su empresa no cumplía un requisito de elegibilidad de la primera sección.",
+    icono: MapPinCheck,
+    titulo: "Fundaciones y ONG",
+    texto: "Cooperación internacional, fondos de fundaciones privadas y subvenciones sociales y ambientales.",
   },
   {
-    icono: CalendarClock,
-    titulo: "Plazos que se vencen",
-    texto:
-      "Cuando por fin se entera de la convocatoria, faltan pocos días para el cierre y no alcanza a reunir los documentos.",
+    icono: GraduationCap,
+    titulo: "Universidades y centros de I+D",
+    texto: "Convocatorias de investigación, becas, movilidad y alianzas con la industria.",
+  },
+  {
+    icono: Landmark,
+    titulo: "Entidades territoriales",
+    texto: "Fondos regionales, banca de desarrollo y programas de cooperación para municipios y departamentos.",
+  },
+  { icono: Zap, titulo: "Emprendimientos", texto: "Capital semilla, aceleradoras y fondos para emprender." },
+];
+
+// Vista ilustrativa: ninguna de estas filas es una convocatoria real (RN-33).
+const FILAS = [
+  {
+    entidad: "Minciencias",
+    tipo: "No reembolsable",
+    nuevo: true,
+    nombre: "Cofinanciación de proyectos de I+D+i con participación empresarial",
+    monto: "COP 2.500 M",
+    cierre: "15 feb 2027",
+    pronto: false,
+  },
+  {
+    entidad: "Cámara de Comercio de Bogotá",
+    tipo: "Programa",
+    nuevo: true,
+    nombre: "Programa de fortalecimiento para pymes exportadoras",
+    monto: "Sin monto",
+    cierre: "18 dic 2026",
+    pronto: true,
+  },
+  {
+    entidad: "Bancóldex",
+    tipo: "Crédito de fomento",
+    nuevo: false,
+    nombre: "Línea de modernización empresarial con tasa compensada",
+    monto: "Hasta COP 5.000 M",
+    cierre: "Hasta agotar",
+    pronto: false,
+  },
+  {
+    entidad: "Cooperación internacional",
+    tipo: "No reembolsable",
+    nuevo: false,
+    nombre: "Subvenciones para proyectos de economía circular en Latinoamérica",
+    monto: "USD 150.000",
+    cierre: "20 mar 2027",
+    pronto: false,
   },
 ];
 
-const BENEFICIOS: { icono: LucideIcon; titulo: string; texto: string; funcion?: FuncionPlan }[] = [
+const FILTROS: { titulo: string; opciones: [string, boolean][] }[] = [
   {
-    icono: Search,
-    titulo: "Todo en un solo lugar",
-    texto:
-      "Fondos públicos, privados, de cooperación internacional y beneficios tributarios en un catálogo con filtros por sector, monto, ubicación y fecha de cierre.",
+    titulo: "Tipo de organización",
+    opciones: [
+      ["Empresa", true],
+      ["Fundación / ONG", false],
+      ["Universidad", false],
+      ["Entidad territorial", false],
+    ],
   },
   {
-    icono: BadgeCheck,
-    titulo: "Solo convocatorias verificadas",
-    texto:
-      "Nuestro equipo revisa cada convocatoria y la publica con su término de referencia oficial adjunto. Nada llega al catálogo sin esa revisión.",
-  },
-  {
-    icono: Target,
-    titulo: "Sepa cuáles le aplican",
-    texto:
-      "Cruzamos los datos de su proyecto con los requisitos de cada convocatoria vigente y le mostramos el porcentaje de compatibilidad y por qué.",
-    funcion: "sugerencias",
-  },
-  {
-    icono: PenLine,
-    titulo: "Ahorre días de redacción",
-    texto:
-      "La IA arma el documento base desde su proyecto y el TDR. Lo que no sabe no lo inventa: lo marca como [COMPLETAR] y se lo lista para que usted lo llene.",
-    funcion: "documento_ia",
-  },
-  {
-    icono: ListChecks,
-    titulo: "Que no se le escape un requisito",
-    texto:
-      "Al postular, los requisitos de la convocatoria se vuelven un checklist con avance y seguimiento por estados, hasta el resultado.",
-    funcion: "postulaciones",
-  },
-  {
-    icono: Users,
-    titulo: "Expertos cuando los necesite",
-    texto:
-      "Consultores aprobados por nuestro equipo para formular su proyecto, revisar el documento o buscar la convocatoria indicada.",
-    funcion: "consultores",
+    titulo: "Tipo de recurso",
+    opciones: [
+      ["No reembolsable", true],
+      ["Crédito de fomento", true],
+      ["Inversión de impacto", false],
+    ],
   },
 ];
 
-const PASOS: { titulo: string; texto: string }[] = [
-  { titulo: "Cree su cuenta gratis", texto: "Sin tarjeta de crédito y sin fecha de vencimiento." },
+const PASOS: { icono: LucideIcon; etiqueta: string; titulo: string; texto: string }[] = [
   {
-    titulo: "Registre su proyecto",
-    texto: "Con el formulario o, desde el plan Esencial, contándoselo a la IA por escrito o en voz alta.",
+    icono: Radar,
+    etiqueta: "01 · RASTREO",
+    titulo: "Reunimos las fuentes",
+    texto: "Reunimos convocatorias de fuentes oficiales y nuestro equipo revisa cada una antes de publicarla.",
   },
   {
-    titulo: "Encuentre las que le aplican",
-    texto: "Explore el catálogo o reciba sugerencias ordenadas por compatibilidad con su proyecto.",
+    icono: Bell,
+    etiqueta: "02 · PING",
+    titulo: "Le mostramos las suyas",
+    texto: "Registre su proyecto y vea qué tan compatible es cada convocatoria vigente, con su fecha de cierre.",
   },
   {
-    titulo: "Prepare su postulación",
-    texto: "Documento base, checklist de requisitos y seguimiento. La radica usted en el portal oficial de la entidad.",
+    icono: CircleCheck,
+    etiqueta: "03 · DECISIÓN",
+    titulo: "Usted decide",
+    texto: "Pulse «Postular» y se abre su expediente con requisitos, plazos y lista de documentos.",
+  },
+  {
+    icono: FileText,
+    etiqueta: "04 · POSTULACIÓN",
+    titulo: "Prepare con apoyo",
+    texto: "Genere con IA el documento base de la propuesta o contrate un consultor aprobado para completarla.",
   },
 ];
 
-const HACEMOS = [
-  "Buscar, verificar y publicar convocatorias con su TDR oficial",
-  "Calcular la compatibilidad de cada convocatoria con su proyecto",
-  "Generar el documento base de la postulación con IA",
-  "Organizar el checklist de requisitos y el seguimiento",
-  "Conectarlo con consultores aprobados",
-];
-
-const NO_HACEMOS = [
-  "Radicar la postulación: se presenta en el portal oficial de la entidad convocante",
-  "Garantizar resultados: la decisión es de la entidad y el porcentaje de compatibilidad no es una predicción",
-  "Inventar datos, cifras o antecedentes de su empresa",
-  "Intermediar el pago de los consultores: se acuerda directamente con ellos",
+const TIPOS = [
+  {
+    titulo: "Fondos públicos",
+    texto: "Convocatorias de entidades nacionales y regionales, con su término de referencia oficial.",
+  },
+  { titulo: "Fondos privados", texto: "Programas de fundaciones, cámaras de comercio y organizaciones privadas." },
+  {
+    titulo: "Cooperación internacional",
+    texto: "Agencias, fundaciones y multilaterales con convocatorias abiertas a la región.",
+  },
+  {
+    titulo: "Beneficios tributarios",
+    texto: "Incentivos a los que su organización puede acceder si cumple los requisitos.",
+  },
 ];
 
 function preguntas(tarifas: TarifasIA, planes: Plan[]): { pregunta: string; respuesta: string }[] {
   const n = (v: number) => v.toLocaleString("es-CO");
-  const pagos = planes.filter((p) => !p.esGratuito && p.creditosIaMensuales > 0);
-  const cupos = pagos.map((p) => `${nombreCortoPlan(p.nombre)} incluye ${n(p.creditosIaMensuales)} al mes`).join(" y ");
+  const cupos = planes
+    .filter((p) => !p.esGratuito && p.creditosIaMensuales > 0)
+    .map((p) => `${nombreCortoPlan(p.nombre)} incluye ${n(p.creditosIaMensuales)} al mes`)
+    .join(" y ");
   return [
+    {
+      pregunta: "¿Quién puede usar FundScout?",
+      respuesta:
+        "Empresas, fundaciones y ONG, universidades y centros de investigación, entidades territoriales y emprendimientos. También consultores que acompañan postulaciones.",
+    },
+    {
+      pregunta: "¿De dónde salen las convocatorias?",
+      respuesta:
+        "De fuentes oficiales. Cada convocatoria muestra su entidad, su monto cuando se conoce y su fecha de cierre, y nuestro equipo la revisa antes de publicarla.",
+    },
+    {
+      pregunta: "¿Qué incluye el plan Gratis?",
+      respuesta:
+        "El catálogo de convocatorias, las guardadas y sus proyectos cargados a mano, sin vencimiento y sin tarjeta de crédito. La IA, las sugerencias, las postulaciones y los consultores están en los planes de pago.",
+    },
     {
       pregunta: "¿Qué es un crédito de IA?",
       respuesta:
-        `Es la unidad con la que se paga cada uso de la IA. Generar un documento base usa ${n(tarifas.generacion)} créditos; crear un proyecto con IA, ${n(tarifas.estructuracion)}; editar un apartado del proyecto, ${n(tarifas.edicion_apartado)}, y cada ajuste del documento desde el cuarto, ${n(tarifas.ajuste)}. Los tres primeros ajustes de cada documento y dictar no cuestan, y si la IA falla no se descuenta nada.` +
+        `Es la unidad con la que se paga cada uso de la IA. Generar un documento base usa ${n(tarifas.generacion)} créditos; crear un proyecto con IA, ${n(tarifas.estructuracion)}; editar un apartado del proyecto, ${n(tarifas.edicion_apartado)}, y cada ajuste del documento desde el cuarto, ${n(tarifas.ajuste)}. Si la IA falla no se descuenta nada.` +
         (cupos ? ` ${cupos}; los créditos se renuevan cada mes y no se acumulan.` : ""),
     },
     {
-      pregunta: "¿La IA puede inventar datos de mi empresa?",
+      pregunta: "¿FundScout postula por mí?",
       respuesta:
-        "No. Solo usa lo que usted registró en su proyecto y lo que dice la convocatoria. Lo que falte lo marca como [COMPLETAR: …] y se lo listamos para que lo complete antes de presentar.",
-    },
-    {
-      pregunta: "¿Puedo cambiar de plan?",
-      respuesta:
-        "Sí, cuando quiera. Si su plan de pago vence, la cuenta vuelve a Gratis y no se borra nada: sus proyectos, documentos, postulaciones y encargos siguen ahí, y las funciones de pago vuelven al renovar.",
-    },
-    {
-      pregunta: "¿Cómo se paga durante el piloto?",
-      respuesta:
-        "Durante el piloto no hay pasarela de pago: el pago se acuerda con nuestro equipo y nosotros activamos su plan. En la plataforma no se hace ningún cobro.",
-    },
-    {
-      pregunta: "¿Ustedes radican la postulación por mí?",
-      respuesta:
-        "No. La postulación se presenta en el portal oficial de la entidad convocante. Aquí la preparamos: encontramos la convocatoria, evaluamos la compatibilidad, generamos el documento base y organizamos el checklist y el seguimiento.",
+        "No. La plataforma le ayuda a encontrar, preparar y hacer seguimiento. La postulación la hace su organización en el portal oficial de la entidad, sola o con un consultor de la red.",
     },
   ];
 }
-
-const PUERTAS = [
-  {
-    puerta: "empresa",
-    titulo: "Soy empresa o entidad",
-    texto: "Encuentre convocatorias, prepare su postulación y trabaje con consultores. Empiece gratis, sin vencimiento.",
-    icono: Building2,
-  },
-  {
-    puerta: "consultor",
-    titulo: "Soy consultor",
-    texto: "Publique su perfil y reciba encargos de empresas que preparan sus postulaciones.",
-    icono: HardHat,
-  },
-] as const;
 
 async function planesDeEmpresa(): Promise<Plan[] | null> {
   try {
@@ -206,8 +251,21 @@ async function tarifasPublicas(): Promise<TarifasIA> {
   }
 }
 
-const titular = "font-display text-[28px] font-bold leading-[1.15] tracking-[-0.015em] text-ink sm:text-4xl";
-const antetitulo = "text-xs font-semibold uppercase tracking-[.1em] text-pri-text";
+const caja = "mx-auto max-w-[1200px] px-6";
+const seccion = "scroll-mt-6 py-16 lg:py-24";
+const antetitulo = "text-[13px] font-semibold uppercase tracking-[0.08em]";
+const titular = "text-[30px] font-semibold leading-[1.12] sm:text-[40px]";
+const parrafo = "text-[17px] leading-[1.6] text-[#3d4b53]";
+const textoTarjeta = "text-[15px] leading-[1.55] text-[#3d4b53]";
+
+function Ping({ tamano }: { tamano: number }) {
+  return (
+    <svg aria-hidden width={tamano} height={tamano} viewBox="0 0 14 14" className="shrink-0 overflow-visible">
+      <circle className="ping-portada" cx="7" cy="7" r="4" fill="#F2A93B" />
+      <circle cx="7" cy="7" r="4" fill="#F2A93B" />
+    </svg>
+  );
+}
 
 export default async function LandingPage() {
   // RF-44: cifras reales, calculadas en el servidor con caché de 1 hora. Si no
@@ -219,305 +277,403 @@ export default async function LandingPage() {
     tarifasPublicas(),
   ]);
   const listaPlanes = planes ?? [];
+  const cifras = indicadores
+    ? [
+        [indicadores.convocatoriasVigentes.toLocaleString("es-CO"), "Convocatorias vigentes"],
+        [formatCOPCorto(indicadores.montoDisponible), "Monto total disponible (COP)"],
+        [indicadores.entidades.toLocaleString("es-CO"), "Entidades convocantes"],
+        [indicadores.consultoresAprobados.toLocaleString("es-CO"), "Consultores aprobados"],
+      ]
+    : [];
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden bg-bg">
-      <header className="sticky top-0 z-30 border-b border-line-2 bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <Logo />
-          <nav aria-label="Secciones" className="hidden items-center gap-6 text-sm font-medium text-ink-2 lg:flex">
-            <a href="#beneficios" className="hover:text-ink">Beneficios</a>
-            <a href="#como-funciona" className="hover:text-ink">Cómo funciona</a>
-            <a href="#planes" className="hover:text-ink">Planes</a>
-            <a href="#preguntas" className="hover:text-ink">Preguntas</a>
-          </nav>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <ThemeToggle />
-            {conSesion ? (
-              // RF-84: /login lleva a cada cuenta al portal de su rol (y al administrador sin MFA, a /mfa).
-              <LinkButton href="/login" variant="primary" size="sm" className="whitespace-nowrap">
-                Ir a mi portal <ArrowRight className="h-4 w-4" />
-              </LinkButton>
-            ) : (
-              <>
-                <span className="hidden sm:block">
-                  <LinkButton href="/login" variant="ghost" size="sm" className="whitespace-nowrap">
-                    Iniciar sesión
-                  </LinkButton>
-                </span>
-                <LinkButton href="/registro?puerta=empresa" variant="primary" size="sm" className="whitespace-nowrap">
-                  Empiece gratis
-                </LinkButton>
-              </>
+    <div className="portada min-h-screen overflow-x-hidden">
+      <header className="border-b border-line bg-surface">
+        <div className={cn(caja, "flex flex-wrap items-center justify-between gap-4 py-4")}>
+          <span className="flex items-center gap-2.5">
+            <LogoMarca />
+            <span className="font-display text-[26px] font-semibold tracking-[-0.01em]">
+              Fund<span className="text-pri-text">Scout</span>
+            </span>
+          </span>
+          <nav aria-label="Secciones" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] text-ink-2">
+            {ENLACES.map(([href, texto]) => (
+              <a key={href} href={href} className="hidden hover:text-pri-text md:inline">
+                {texto}
+              </a>
+            ))}
+            {/* RF-84: con sesión abierta, la cabecera solo ofrece «Ir a mi portal». */}
+            {!conSesion && (
+              <Link href="/login" className="hover:text-pri-text">
+                Iniciar sesión
+              </Link>
             )}
-          </div>
+            <Link
+              href={conSesion ? "/login" : "/registro?puerta=empresa"}
+              className="rounded-[4px] bg-pri px-[18px] py-3 font-semibold text-on-pri hover:bg-pri-hover"
+            >
+              {conSesion ? "Ir a mi portal" : "Crear cuenta"}
+            </Link>
+          </nav>
         </div>
       </header>
 
       <main>
-        {/* 1 · Portada */}
-        <section className="border-b border-line-2 bg-pri-soft/50">
-          <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:px-8 lg:py-24">
-            <div className="min-w-0">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber/10 px-3 py-1 text-xs font-semibold text-amber-ink ring-1 ring-amber/30">
-                Para empresas y entidades colombianas
-              </span>
-              <h1 className="mt-5 font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] text-ink sm:text-5xl">
-                Encuentre la financiación para su empresa y llegue a la convocatoria con el documento listo.
-              </h1>
-              <p className="mt-5 max-w-xl text-lg leading-[1.55] text-ink-2">
-                Convocatorias verificadas por nuestro equipo con su término de referencia oficial, un cruce de compatibilidad
-                que le dice cuáles le aplican y una IA que redacta el documento base sin inventar datos: lo que falte, se lo
-                marcamos.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <LinkButton href="/registro?puerta=empresa" variant="primary" size="lg">
-                  Empiece gratis <ArrowRight className="h-4 w-4" />
-                </LinkButton>
-                <LinkButton href="#planes" variant="outline" size="lg">
-                  Ver planes
-                </LinkButton>
+        <section
+          className="bg-[#0a1a22] bg-cover bg-center text-white"
+          style={{ backgroundImage: "url(/landing/hero-mapa.png)" }}
+        >
+          <div className="bg-[linear-gradient(90deg,rgba(10,26,34,0.96)_0%,rgba(10,26,34,0.88)_55%,rgba(10,26,34,0.55)_100%)]">
+            <div className={cn(caja, "flex flex-col gap-12 py-16 lg:flex-row lg:items-center lg:pb-20 lg:pt-24")}>
+              <div className="flex min-w-0 flex-1 flex-col gap-6">
+                <p className={cn(antetitulo, "flex items-center gap-2.5 text-amber")}>
+                  <Ping tamano={14} />
+                  Convocatorias de fuentes oficiales en Colombia y Latinoamérica
+                </p>
+                <h1 className="text-[36px] font-semibold leading-[1.06] tracking-[-0.015em] sm:text-[58px]">
+                  ¿A qué financiación puede postular su organización hoy?
+                </h1>
+                <p className="max-w-[580px] text-[19px] leading-[1.6] text-[#c9d3dd]">
+                  FundScout reúne convocatorias, subvenciones, beneficios tributarios y cooperación internacional para
+                  empresas, fundaciones, universidades y entidades públicas. Le muestra cuáles le aplican y le ayuda a
+                  preparar la postulación.
+                </p>
+                <ul className="flex flex-wrap gap-2">
+                  {PERFILES.map((p) => (
+                    <li key={p} className="rounded-full border border-white/35 px-3.5 py-1.5 text-[13px] font-semibold">
+                      {p}
+                    </li>
+                  ))}
+                </ul>
+                {cifras.length > 0 && (
+                  <dl className="grid grid-cols-2 gap-x-10 gap-y-5 border-t border-white/[0.18] pt-5 sm:flex sm:flex-wrap">
+                    {cifras.map(([valor, etiqueta]) => (
+                      <div key={etiqueta} className="flex flex-col-reverse gap-1">
+                        <dt className="text-[13px] text-[#c9d3dd]">{etiqueta}</dt>
+                        <dd className="font-tabular text-2xl font-medium text-amber sm:text-[28px]">{valor}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </div>
-              <p className="mt-3 text-sm text-ink-3">Plan Gratis sin vencimiento. Sin tarjeta de crédito.</p>
-
-              {indicadores && (
-                <dl className="mt-10 grid grid-cols-2 gap-6 border-t border-line pt-6 sm:grid-cols-4">
-                  <div className="flex flex-col-reverse">
-                    <dt className="text-xs text-ink-3">Convocatorias vigentes</dt>
-                    <dd><ContadorAnimado valor={indicadores.convocatoriasVigentes} /></dd>
-                  </div>
-                  <div className="flex flex-col-reverse">
-                    <dt className="text-xs text-ink-3">Monto total disponible</dt>
-                    <dd><ContadorAnimado valor={indicadores.montoDisponible} variante="cop-corto" /></dd>
-                  </div>
-                  <div className="flex flex-col-reverse">
-                    <dt className="text-xs text-ink-3">Entidades convocantes</dt>
-                    <dd><ContadorAnimado valor={indicadores.entidades} /></dd>
-                  </div>
-                  <div className="flex flex-col-reverse">
-                    <dt className="text-xs text-ink-3">Consultores aprobados</dt>
-                    <dd><ContadorAnimado valor={indicadores.consultoresAprobados} /></dd>
-                  </div>
-                </dl>
-              )}
-            </div>
-
-            {/* RF-84: las dos puertas. Ninguna convocatoria individual a la vista sin cuenta de empresa (RN-33). */}
-            <div className="min-w-0 space-y-4">
-              {PUERTAS.map(({ puerta, titulo, texto, icono: Icono }) => (
-                <div key={puerta} className="rounded-md border border-line bg-surface p-5">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-pri text-on-pri">
-                      <Icono className="h-5 w-5" strokeWidth={1.75} aria-hidden />
-                    </span>
-                    <h2 className="font-display text-lg font-bold text-ink">{titulo}</h2>
-                  </div>
-                  <p className="mt-3 text-sm text-ink-2">{texto}</p>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <LinkButton href={`/registro?puerta=${puerta}`} variant="primary">
-                      Crear cuenta <ArrowRight className="h-4 w-4" />
-                    </LinkButton>
-                    <Link href={`/login?puerta=${puerta}`} className="text-sm font-semibold text-pri-text hover:underline">
-                      Ya tengo cuenta
-                    </Link>
-                  </div>
-                </div>
-              ))}
+              <TarjetaAcceso conSesion={conSesion} />
             </div>
           </div>
         </section>
 
-        {/* 2 · El problema */}
-        <section aria-labelledby="titulo-problema" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <p className={antetitulo}>El problema</p>
-          <h2 id="titulo-problema" className={`mt-2 max-w-3xl ${titular}`}>
-            Conseguir financiación no debería ser un segundo trabajo
-          </h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {PROBLEMAS.map(({ icono: Icono, titulo, texto }) => (
-              <div key={titulo} className="rounded-md border border-line-2 bg-surface p-6">
-                <Icono className="h-6 w-6 text-rose" strokeWidth={1.75} aria-hidden />
-                <h3 className="mt-4 font-display text-lg font-semibold text-ink">{titulo}</h3>
-                <p className="mt-2 text-sm leading-[1.6] text-ink-2">{texto}</p>
+        <section aria-labelledby="titulo-fuentes" className="border-b border-line bg-surface">
+          <div className={cn(caja, "flex flex-wrap items-center gap-x-9 gap-y-4 py-7")}>
+            <h2 id="titulo-fuentes" className="font-sans! text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">
+              Tipos de fuentes que consultamos
+            </h2>
+            {FUENTES.map((f) => (
+              <span key={f} className="text-[15px] font-semibold text-ink-2">
+                {f}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        <section id="para-quien" className={cn(caja, seccion, "flex flex-col gap-9")}>
+          <div className="flex max-w-[760px] flex-col gap-3">
+            <p className={cn(antetitulo, "text-pri-text")}>Para quién</p>
+            <h2 className={titular}>Una sola plataforma para quienes buscan recursos, sea cual sea su figura jurídica</h2>
+            <p className={parrafo}>
+              Filtre el catálogo por sector, monto, ubicación y fecha de cierre, y con su proyecto registrado vea cuáles le
+              aplican.
+            </p>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+            {PARA_QUIEN.map(({ icono: Icono, titulo, texto }) => (
+              <div key={titulo} className="flex min-w-0 flex-col gap-3 rounded-[6px] border border-line bg-surface px-5 py-7">
+                <span className="flex h-12 w-12 items-center justify-center rounded-[6px] bg-pri-soft text-pri-text">
+                  <Icono className="h-[26px] w-[26px]" strokeWidth={1.7} aria-hidden />
+                </span>
+                <h3 className="font-display text-[21px] font-semibold leading-tight">{titulo}</h3>
+                <p className={textoTarjeta}>{texto}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* 3 · Beneficios */}
-        <section id="beneficios" aria-labelledby="titulo-beneficios" className="scroll-mt-20 border-y border-line-2 bg-surface">
-          <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-            <p className={antetitulo}>Beneficios</p>
-            <h2 id="titulo-beneficios" className={`mt-2 max-w-3xl ${titular}`}>
-              Menos tiempo buscando, más tiempo preparando una postulación sólida
-            </h2>
-            <div className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {BENEFICIOS.map(({ icono: Icono, titulo, texto, funcion }) => {
-                const plan = funcion ? planQueIncluye(funcion, listaPlanes) : null;
-                return (
-                  <div key={titulo} className="min-w-0">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-pri-soft text-pri-text">
-                        <Icono className="h-5 w-5" strokeWidth={1.75} aria-hidden />
-                      </span>
-                      {plan && (
-                        <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-ink-2 ring-1 ring-line">
-                          {/esencial/i.test(plan.nombre) ? "Desde" : "Plan"} {nombreCortoPlan(plan.nombre)}
-                        </span>
-                      )}
+        <section id="producto" className="scroll-mt-6 border-y border-line bg-surface">
+          <div className={cn(caja, "flex flex-col gap-10 py-16 lg:py-24")}>
+            <div className="flex flex-wrap items-end justify-between gap-8">
+              <div className="flex max-w-[720px] flex-col gap-3">
+                <p className={cn(antetitulo, "text-pri-text")}>La plataforma</p>
+                <h2 className={titular}>Busque, filtre y decida con la fecha de cierre a la vista</h2>
+                <p className={parrafo}>Cada convocatoria muestra entidad, monto, cierre y su término de referencia oficial.</p>
+              </div>
+              <p className="rounded-[4px] border border-line bg-bg px-2.5 py-1.5 text-xs font-semibold text-ink-3">
+                Vista ilustrativa del buscador
+              </p>
+            </div>
+
+            <div className="overflow-hidden rounded-lg border border-line shadow-card">
+              <div className="flex items-center gap-2 bg-[#0a1a22] px-[18px] py-3">
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="h-2.5 w-2.5 rounded-full bg-[#3a4a52]" />
+                ))}
+                <span className="ml-3 truncate font-mono text-xs text-[#b9c4ca]">app.fundscout.co/convocatorias</span>
+              </div>
+              <div className="flex flex-col bg-bg md:flex-row">
+                <div className="hidden w-60 flex-none flex-col gap-[18px] border-r border-line bg-surface p-5 text-[13px] md:flex">
+                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">Filtros</p>
+                  {FILTROS.map(({ titulo, opciones }) => (
+                    <div key={titulo} className="flex flex-col gap-2">
+                      <p className="font-semibold">{titulo}</p>
+                      {opciones.map(([texto, marcada]) => (
+                        <p key={texto} className="flex items-center gap-2 text-ink-2">
+                          <span
+                            className={cn("h-3.5 w-3.5 rounded-[3px]", marcada ? "bg-pri" : "border border-line-strong")}
+                          />
+                          {texto}
+                        </p>
+                      ))}
                     </div>
-                    <h3 className="mt-4 font-display text-lg font-semibold text-ink">{titulo}</h3>
-                    <p className="mt-2 text-sm leading-[1.6] text-ink-2">{texto}</p>
+                  ))}
+                  <div className="flex flex-col gap-2">
+                    <p className="font-semibold">Cierre</p>
+                    <p className="text-ink-2">Próximos 60 días</p>
                   </div>
-                );
-              })}
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pb-1.5">
+                    <p className="text-sm text-[#3d4b53]">
+                      <span className="font-semibold text-ink">20 convocatorias</span> coinciden con su perfil
+                    </p>
+                    <p className="flex items-center gap-2 text-[13px] font-semibold text-pri-text">
+                      <Ping tamano={12} />3 nuevas esta semana
+                    </p>
+                  </div>
+                  {FILAS.map((f) => (
+                    <div
+                      key={f.nombre}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-line bg-surface px-[18px] py-4"
+                    >
+                      <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
+                        <p className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
+                          <span>{f.entidad}</span>
+                          <span aria-hidden>·</span>
+                          <span>{f.tipo}</span>
+                          {f.nuevo && (
+                            <span className="rounded-[3px] bg-amber px-[7px] py-0.5 text-[11px] font-bold text-ink">NUEVO</span>
+                          )}
+                        </p>
+                        <p className="font-display text-[17px] font-semibold leading-[1.3]">{f.nombre}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                        <p className="flex flex-col gap-0.5">
+                          <span className="text-[11px] text-ink-3">Monto</span>
+                          <span className="font-mono text-sm font-medium">{f.monto}</span>
+                        </p>
+                        <p className="flex flex-col gap-0.5">
+                          <span className="text-[11px] text-ink-3">Cierre</span>
+                          <span className={cn("font-mono text-sm font-medium", f.pronto && "text-[#b45309]")}>
+                            {f.cierre}
+                          </span>
+                        </p>
+                        <span className="whitespace-nowrap rounded-[4px] border border-pri px-3 py-2 text-[13px] font-semibold text-pri-text">
+                          Me interesa
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 4 · Cómo funciona */}
-        <section id="como-funciona" aria-labelledby="titulo-pasos" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6 lg:px-8">
-          <p className={antetitulo}>Cómo funciona</p>
-          <h2 id="titulo-pasos" className={`mt-2 max-w-3xl ${titular}`}>
-            De la idea a la postulación en cuatro pasos
-          </h2>
-          <ol className="mt-10 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4">
-            {PASOS.map(({ titulo, texto }, i) => (
-              <li key={titulo} className="min-w-0 rounded-md border border-line-2 bg-surface p-6">
-                <span className="font-tabular grid h-9 w-9 place-items-center rounded-full bg-pri text-sm font-semibold text-on-pri">
-                  {i + 1}
-                </span>
-                <h3 className="mt-4 font-display text-base font-semibold text-ink">{titulo}</h3>
-                <p className="mt-2 text-sm leading-[1.6] text-ink-2">{texto}</p>
+        <section id="como-funciona" className={cn(caja, seccion, "flex flex-col gap-9")}>
+          <div className="flex max-w-[720px] flex-col gap-3">
+            <p className={cn(antetitulo, "text-pri-text")}>Cómo funciona</p>
+            <h2 className={titular}>Un aviso, una decisión, una postulación</h2>
+          </div>
+          <ol className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4">
+            {PASOS.map(({ icono: Icono, etiqueta, titulo, texto }, i) => (
+              <li
+                key={etiqueta}
+                className={cn(
+                  "flex min-w-0 flex-col gap-2.5 rounded-[4px] border border-t-[3px] border-line bg-surface p-[26px]",
+                  i === 1 ? "border-t-amber" : "border-t-pri"
+                )}
+              >
+                <Icono className="h-8 w-8 text-pri-text" strokeWidth={1.6} aria-hidden />
+                <p className="font-mono text-[13px] font-medium text-pri-text">{etiqueta}</p>
+                <h3 className="font-display text-[22px] font-semibold leading-tight">{titulo}</h3>
+                <p className={textoTarjeta}>{texto}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        {/* 5 · Qué hacemos y qué no (RN-19) */}
-        <section aria-labelledby="titulo-alcance" className="border-y border-line-2 bg-surface">
-          <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-            <p className={antetitulo}>Con claridad</p>
-            <h2 id="titulo-alcance" className={`mt-2 max-w-3xl ${titular}`}>
-              Aquí se prepara la postulación; se radica en el portal oficial
-            </h2>
-            <div className="mt-10 grid gap-5 md:grid-cols-2">
-              <div className="rounded-md border border-line bg-bg p-6">
-                <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
-                  <ClipboardCheck className="h-5 w-5 text-pri-text" aria-hidden /> Lo que hacemos
-                </h3>
-                <ul className="mt-4 space-y-3 text-sm text-ink-2">
-                  {HACEMOS.map((t) => (
-                    <li key={t} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-pri-text" aria-hidden />
-                      <span className="min-w-0">{t}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-md border border-line bg-bg p-6">
-                <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
-                  <FileText className="h-5 w-5 text-ink-3" aria-hidden /> Lo que no hacemos
-                </h3>
-                <ul className="mt-4 space-y-3 text-sm text-ink-2">
-                  {NO_HACEMOS.map((t) => (
-                    <li key={t} className="flex items-start gap-2.5">
-                      <X className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" aria-hidden />
-                      <span className="min-w-0">{t}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+        <section className="bg-pri bg-cover bg-center text-white" style={{ backgroundImage: "url(/landing/banda.png)" }}>
+          <div className={cn(caja, "flex flex-col gap-12 py-16 lg:flex-row lg:items-center lg:py-24")}>
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+              <p className={cn(antetitulo, "text-amber")}>Acompañamiento</p>
+              <h2 className={titular}>De la oportunidad al documento, sin empezar de cero</h2>
+              <p className="max-w-[540px] text-[17px] leading-[1.6] text-[#c9d3dd]">
+                Con los datos de su proyecto y los términos de la convocatoria, FundScout redacta el documento base de la
+                postulación sin inventar datos: lo que falte queda marcado para completar. Si necesita apoyo experto, elija
+                un consultor aprobado y siga el encargo en la plataforma.
+              </p>
+              <ul className="flex flex-wrap gap-6 pt-2 text-[15px]">
+                {["Documento base con IA", "Lista de requisitos", "Seguimiento del estado"].map((t) => (
+                  <li key={t} className="flex items-center gap-2.5">
+                    <Check className="h-[18px] w-[18px] text-amber" strokeWidth={2.2} aria-hidden />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="min-w-0 flex-1 lg:max-w-[560px]">
+              <Image
+                src="/landing/equipo.jpg"
+                alt="Equipo revisando una postulación en una sala de juntas"
+                width={1194}
+                height={894}
+                sizes="(min-width: 1024px) 560px, 100vw"
+                className="h-auto w-full rounded-[6px] shadow-[0_24px_60px_rgba(0,0,0,0.4)]"
+              />
             </div>
           </div>
         </section>
 
-        {/* 6 · Planes (RF-82): leídos de la base */}
-        <section id="planes" aria-labelledby="titulo-planes" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6 lg:px-8">
-          <div className="text-center">
-            <p className={antetitulo}>Planes</p>
-            <h2 id="titulo-planes" className={`mx-auto mt-2 max-w-3xl ${titular}`}>
-              Empiece gratis y mejore cuando lo necesite
-            </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-ink-2">
-              Todos los planes incluyen el catálogo verificado, las guardadas y sus proyectos sin límite. Si un plan de pago
-              vence, vuelve a Gratis sin perder nada.
-            </p>
+        <section id="financiacion" className={cn(caja, seccion, "flex flex-col gap-9")}>
+          <div className="flex max-w-[760px] flex-col gap-3">
+            <p className={cn(antetitulo, "text-pri-text")}>Tipos de financiación</p>
+            <h2 className={titular}>Más que convocatorias: fondos y beneficios en un solo catálogo</h2>
           </div>
-          <div className="mt-10">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {TIPOS.map(({ titulo, texto }) => (
+              <div key={titulo} className="flex min-w-0 flex-col gap-2 rounded-[6px] border border-line bg-surface p-[26px]">
+                <span className="h-[3px] w-7 bg-amber" />
+                <h3 className="font-display text-[21px] font-semibold leading-tight">{titulo}</h3>
+                <p className={textoTarjeta}>{texto}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* RF-82, RN-41: planes de empresa leídos de la base. */}
+        <section id="planes" className="scroll-mt-6 border-y border-line bg-surface">
+          <div className={cn(caja, "flex flex-col gap-9 py-16 lg:py-24")}>
+            <div className="flex max-w-[720px] flex-col gap-3">
+              <p className={cn(antetitulo, "text-pri-text")}>Planes para empresas y entidades</p>
+              <h2 className={titular}>Empiece gratis y mejore cuando lo necesite</h2>
+              <p className={parrafo}>
+                Todos los planes incluyen el catálogo, las guardadas y sus proyectos. Si un plan de pago vence, la cuenta
+                vuelve a Gratis sin perder nada.
+              </p>
+            </div>
             {listaPlanes.length > 0 ? (
               <PlanesPortada planes={listaPlanes} tarifaDocumento={tarifas.generacion} />
             ) : (
-              <p className="text-center text-sm text-ink-3">No pudimos cargar los planes en este momento. Intente de nuevo más tarde.</p>
+              <p className="text-sm text-ink-3">No pudimos cargar los planes en este momento. Intente de nuevo más tarde.</p>
             )}
+            <p className="text-sm text-ink-3">
+              Durante el piloto, el pago de los planes se acuerda con nuestro equipo y nosotros los activamos: en la
+              plataforma no se hace ningún cobro. Precios en pesos colombianos.
+            </p>
           </div>
-          <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-ink-3">
-            Durante el piloto, el pago de los planes se acuerda con nuestro equipo y nosotros los activamos: en la plataforma
-            no se hace ningún cobro. Precios en pesos colombianos.
-          </p>
         </section>
 
-        {/* 7 · Para consultores (la segunda puerta, RF-84) */}
-        <section aria-labelledby="titulo-consultores" className="border-y border-line-2 bg-pri-soft/50">
-          <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
-            <div className="min-w-0 max-w-2xl">
-              <p className={antetitulo}>Para consultores</p>
-              <h2 id="titulo-consultores" className="mt-2 font-display text-2xl font-bold text-ink sm:text-3xl">
-                ¿Formula proyectos? Encuentre empresas que lo necesitan
+        <section id="consultores" className={cn(caja, seccion)}>
+          <div className="flex flex-wrap items-center justify-between gap-8 rounded-lg bg-[#0a1a22] p-7 text-white sm:p-12">
+            <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-3">
+              <p className={cn(antetitulo, "text-amber")}>Red de consultores</p>
+              <h2 className="text-[28px] font-semibold leading-[1.15] sm:text-[34px]">
+                ¿Formula proyectos o acompaña postulaciones?
               </h2>
-              <p className="mt-3 text-ink-2">
-                Publique su perfil con su experiencia y reciba encargos de empresas que preparan sus postulaciones. Nuestro equipo
-                revisa cada perfil antes de que aparezca en el directorio, y el pago del servicio lo acuerda directamente con la
-                empresa.
+              <p className="max-w-[560px] text-base leading-[1.6] text-[#c9d3dd]">
+                Publique su perfil con su experiencia y reciba encargos de organizaciones que preparan sus postulaciones. Su
+                perfil pasa por revisión antes de publicarse, y el pago del servicio lo acuerda directamente con quien lo
+                contrata.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <LinkButton href="/registro?puerta=consultor" variant="primary" size="lg">
-                <UserPlus className="h-4 w-4" /> Crear cuenta de consultor
-              </LinkButton>
-              <Link href="/login?puerta=consultor" className="text-sm font-semibold text-pri-text hover:underline">
-                Ya tengo cuenta
+            <div className="flex flex-col items-start gap-3">
+              <Link
+                href="/registro?puerta=consultor"
+                className="rounded-[4px] bg-amber px-[22px] py-3.5 font-semibold text-[#0a1a22]"
+              >
+                Registrarme como consultor
+              </Link>
+              <Link href="/login?puerta=consultor" className="text-sm font-semibold text-white hover:underline">
+                Soy consultor y ya tengo cuenta
               </Link>
             </div>
           </div>
         </section>
 
-        {/* 8 · Preguntas frecuentes */}
-        <section id="preguntas" aria-labelledby="titulo-preguntas" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-20 sm:px-6 lg:px-8">
-          <p className={`text-center ${antetitulo}`}>Preguntas frecuentes</p>
-          <h2 id="titulo-preguntas" className={`mt-2 text-center ${titular}`}>
-            Lo que suelen preguntarnos
-          </h2>
-          <div className="mt-10 divide-y divide-line rounded-md border border-line bg-surface">
+        <section id="preguntas" className={cn(caja, "flex flex-col gap-12 pb-16 lg:flex-row lg:pb-24")}>
+          <div className="flex flex-col gap-2.5 lg:w-[320px] lg:flex-none">
+            <p className={cn(antetitulo, "text-pri-text")}>Preguntas frecuentes</p>
+            <h2 className="text-[28px] font-semibold leading-[1.12] sm:text-[36px]">Antes de crear su cuenta</h2>
+          </div>
+          <div className="min-w-0 flex-1">
             {preguntas(tarifas, listaPlanes).map(({ pregunta, respuesta }) => (
-              <details key={pregunta} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold text-ink">
-                  <span className="min-w-0">{pregunta}</span>
-                  <span aria-hidden className="text-xl leading-none text-ink-3 transition-transform group-open:rotate-45">
-                    +
-                  </span>
-                </summary>
-                <p className="mt-2 text-sm leading-[1.65] text-ink-2">{respuesta}</p>
-              </details>
+              <div key={pregunta} className="flex flex-col gap-2 border-t border-line py-[22px]">
+                <h3 className="font-display text-xl font-semibold">{pregunta}</h3>
+                <p className="text-[15px] leading-[1.6] text-[#3d4b53]">{respuesta}</p>
+              </div>
             ))}
           </div>
         </section>
 
-        {/* 9 · Cierre */}
-        <section className="border-t border-line-2 bg-pri">
-          <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 py-16 text-center sm:px-6 lg:px-8">
-            <h2 className="max-w-3xl font-display text-[26px] font-bold leading-[1.2] text-on-pri sm:text-3xl">
-              Su próxima fuente de financiación puede estar abierta hoy.
-            </h2>
-            <LinkButton href="/registro?puerta=empresa" variant="secondary" size="lg">
-              Empiece gratis <ArrowRight className="h-4 w-4" />
-            </LinkButton>
+        <section className="bg-pri text-on-pri">
+          <div className={cn(caja, "flex flex-wrap items-center justify-between gap-6 py-[72px]")}>
+            <div className="flex max-w-[640px] flex-col gap-2">
+              <h2 className="text-[28px] font-semibold leading-[1.15] sm:text-[34px]">
+                Encuentre la próxima convocatoria antes de que cierre
+              </h2>
+              <p className="text-base text-[#c9e2e6]">
+                Plan Gratis sin vencimiento para empresas, fundaciones, universidades y entidades.
+              </p>
+            </div>
+            <Link
+              href="/registro?puerta=empresa"
+              className="rounded-[4px] bg-amber px-[26px] py-4 text-base font-semibold text-[#0a1a22]"
+            >
+              Crear cuenta gratis
+            </Link>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-line-2 py-6 text-center text-xs text-ink-3">
-        FundRadar · Las cifras del catálogo se calculan en vivo. La postulación se presenta en el portal de cada entidad.
+      <footer className="bg-[#0a1a22] text-[#b9c4ca]">
+        <div className={cn(caja, "flex flex-wrap justify-between gap-10 pb-6 pt-12")}>
+          <div className="flex max-w-[320px] flex-col gap-3">
+            <span className="flex items-center gap-2.5">
+              <LogoMarca tamano={28} className="text-[#7fb6c2]" />
+              <span className="font-display text-[22px] font-semibold text-white">FundScout</span>
+            </span>
+            <p className="text-sm leading-[1.6]">
+              Financiación para organizaciones de Colombia y Latinoamérica, en un solo lugar.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-12 text-sm">
+            <div className="flex flex-col gap-2.5">
+              <p className="font-semibold text-white">Producto</p>
+              <a href="#producto">Buscador</a>
+              <a href="#financiacion">Tipos de financiación</a>
+              <a href="#planes">Planes</a>
+              <a href="#consultores">Consultores</a>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <p className="font-semibold text-white">Organización</p>
+              <a href="#para-quien">Para quién</a>
+              <Link href="/login">Iniciar sesión</Link>
+              <Link href="/registro?puerta=empresa">Crear cuenta</Link>
+            </div>
+          </div>
+        </div>
+        <div className={cn(caja, "text-[13px]")}>
+          <div className="flex flex-wrap justify-between gap-3 border-t border-[#22343e] pb-8 pt-4">
+            <p>© 2026 FundScout</p>
+            <p>Bogotá, Colombia · La postulación se presenta en el portal de cada entidad.</p>
+          </div>
+        </div>
       </footer>
     </div>
   );

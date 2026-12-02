@@ -25,3 +25,6 @@ export function puertaDeParametro(valor: string | string[] | undefined): Puerta 
  * no coincidía con el rol de la cuenta (RF-84, CU-14 flujo 4a).
  */
 export const AVISO_PUERTA = "aviso=puerta";
+
+/** Clave de `sessionStorage` con la que la portada pasa el correo al registro, sin ponerlo en la URL. */
+export const CLAVE_CORREO_PORTADA = "correo-portada";

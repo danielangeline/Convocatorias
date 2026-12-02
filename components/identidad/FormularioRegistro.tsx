@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { MailCheck } from "lucide-react";
 import { registrarse } from "@/lib/acciones/auth";
 import { Button } from "@/components/ui/Button";
-import type { Puerta } from "@/lib/rutas";
+import { CLAVE_CORREO_PORTADA, type Puerta } from "@/lib/rutas";
 import { Aviso, Campo } from "./Campo";
 import { SelectorPuerta } from "./SelectorPuerta";
 
@@ -20,6 +20,17 @@ export function FormularioRegistro({ puertaInicial }: { puertaInicial: Puerta })
   const [estado, accion, enviando] = useActionState(registrarse, {});
   const [consiente, setConsiente] = useState(false);
   const [correo, setCorreo] = useState("");
+  const formulario = useRef<HTMLFormElement>(null);
+
+  // El correo escrito en la portada llega por sessionStorage y se usa una sola vez.
+  useEffect(() => {
+    const campo = formulario.current?.elements.namedItem("correo");
+    const dejado = sessionStorage.getItem(CLAVE_CORREO_PORTADA);
+    if (dejado && campo instanceof HTMLInputElement) {
+      campo.value = dejado;
+      sessionStorage.removeItem(CLAVE_CORREO_PORTADA);
+    }
+  }, []);
 
   if (estado.mensaje) {
     return (
@@ -40,6 +51,7 @@ export function FormularioRegistro({ puertaInicial }: { puertaInicial: Puerta })
 
   return (
     <form
+      ref={formulario}
       action={accion}
       onSubmit={(e) => setCorreo(String(new FormData(e.currentTarget).get("correo") ?? ""))}
       className="mt-6 space-y-4"
