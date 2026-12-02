@@ -22,7 +22,8 @@ Pedido del Product Owner: «un agente o una automatización que cada 2 o 3 días
 
 - La migración se ensayó contra la base enlazada con `raise` final: corrió completa y se deshizo («ensayo correcto: 0»).
 - `tsc --noEmit` limpio.
-- **No se verificó nada más:** aplicar la migración a la base fue denegado por el clasificador de permisos y queda a decisión del Product Owner; sin migración, `guardar_convocatoria` rechaza a la sesión de servicio, así que la prueba `scripts/prueba-agente-busqueda.mjs` no se corrió.
+- **Después, con el permiso del Product Owner («Sí, aplícala»):** migración aplicada con `db push`. `scripts/prueba-agente-busqueda.mjs` **26/26** con `npm run dev` y Supabase real (401 sin clave o con otra, 404 en `/api/admin`, 400 con 11, publicada con TDR descargado, borradores con motivo, rechazos, duplicadas, fuente registrada, registro en `entregas_agente`, limpieza completa).
+- **Regresión:** SQL `rnf_esquema` y `rls_aislamiento` en verde (sus conteos pasan de 40 a 41 tablas), `guardar_publicada_completa` en verde; `prueba-publicar-convocatoria.mjs`, `prueba-carga-masiva.mjs` (65), `prueba-catalogo-admin.mjs` (66) y, contra el build de producción (`next start -p 3100`), `prueba-matriz-roles.mjs` en verde; la prueba del agente también 26/26 en producción local; la clave y `AGENTE_` no aparecen en `.next/static`. `prueba-paises-y-moneda.mjs` tiene 1 falla de datos (ver hallazgos). `paises_y_moneda.sql` tiene **2 fallas que no vienen de este cambio** (ver hallazgos).
 
 ## Decisiones tomadas
 
@@ -33,20 +34,18 @@ Pedido del Product Owner: «un agente o una automatización que cada 2 o 3 días
 
 ## Qué quedó abierto
 
-1. Aplicar la migración `20261202100000` (`npx supabase db push --linked`).
-2. Correr `node --env-file=.env.local scripts/prueba-agente-busqueda.mjs` con `npm run dev`.
-3. Fusionar a `main`, push y desplegar; poner `AGENTE_CLAVE_SHA256` en Vercel.
-4. Entorno de la nube de Claude Code: variable `AGENTE_CLAVE` y red con acceso al dominio de producción.
-5. Crear la rutina (cada 2 días, 6 a. m. de Colombia = `0 11 */2 * *` UTC) que lea `docs/agente/prompt-agente-busqueda.md`.
-6. Pantalla de entregas del agente en el panel (RF-122) y marca «Cargada por el agente» en el listado.
+1. Fusionar a `main`, push y desplegar; poner `AGENTE_CLAVE_SHA256` en Vercel.
+2. Entorno de la nube de Claude Code: variable `AGENTE_CLAVE` y red con acceso al dominio de producción.
+3. Crear la rutina (cada 2 días, 6 a. m. de Colombia = `0 11 */2 * *` UTC) que lea `docs/agente/prompt-agente-busqueda.md`.
+4. Pantalla de entregas del agente en el panel (RF-122) y marca «Cargada por el agente» en el listado.
 
 ## Hallazgos no planificados
 
-- `scripts/prueba-matriz-roles.mjs` puede necesitar la ruta nueva `/api/agente` (pública por diseño); revisar al correr la regresión.
+- `supabase/tests/paises_y_moneda.sql` falla en 2 comprobaciones que dependen de los datos, no del código: supone que no hay tasa USD (el Product Owner fijó una el 4-nov) y que toda convocatoria previa admite a Colombia (la carga de la sesión 041 trajo 50 que no). Lo mismo en `scripts/prueba-paises-y-moneda.mjs`: el filtro «apoya con al menos» supone 4.000 COP por dólar y con la tasa real (3.250) la de $5 millones también entra. Hay que reescribirlas para que creen sus propios datos.
 
 ## Estado al cerrar
 
 - `ESTADO.md` actualizado: sí
 - `docs/11-avance-por-requerimiento.md` actualizado: sí
 - `tsc --noEmit` limpio: sí; `lint` de los archivos nuevos: sí
-- Siguiente paso: aplicar la migración y correr la prueba
+- Siguiente paso: fusionar a `main`, desplegar con `AGENTE_CLAVE_SHA256` en Vercel y crear la rutina
