@@ -26,9 +26,9 @@ Del Product Owner: marca FundScout solo en la portada (se descartó renombrar to
 
 Cambios de texto frente al diseño: «prueba de 7 días» → plan Gratis sin vencimiento; sin «una IA revisa a diario» (RN-05, RN-38) ni avisos por correo; las seis tarjetas de tipos de financiación pasaron a cuatro, porque el catálogo no maneja crowdfunding, inversión de impacto ni financiación de proyectos. La portada es solo clara, como el diseño: se quitó el selector de tema de la portada.
 
-## Qué quedó abierto
+## Despliegue
 
-Fusionar a `main` y desplegar.
+A pedido del Product Owner, `6230a30` se fusionó a `main` por avance rápido y está en producción (viajaron también los dos commits finales de la 042). Comprobado en `convocatorias-neon.vercel.app`: título y secciones nuevas, imágenes, `/login` y `/registro` con 200, cifras iguales a las de `indicadores_catalogo()` (148 vigentes). `main` tiene además `e429987`, un commit vacío: se envió creyendo que no había despliegue de producción, que en realidad solo tardó unos 40 s más que la vista previa. Sin efecto.
 
 ## Hallazgos no planificados
 
@@ -39,4 +39,4 @@ Los cuatro anotados en `ESTADO.md` con la marca «Sesión 043».
 - `ESTADO.md` actualizado: sí
 - `docs/11-avance-por-requerimiento.md` actualizado: sí
 - `tsc --noEmit` y `lint` limpios: sí (lint sobre los archivos tocados)
-- Siguiente paso: revisión del Product Owner y despliegue
+- Siguiente paso: desplegar el cambio de nombre (sesión 044) cuando el Product Owner lo pida
