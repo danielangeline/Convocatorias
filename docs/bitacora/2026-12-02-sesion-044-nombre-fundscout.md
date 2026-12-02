@@ -41,4 +41,8 @@ En el código no hay plantillas de correo; si en alguno de estos sitios aparece 
 - `ESTADO.md` actualizado: sí
 - `docs/11-avance-por-requerimiento.md` actualizado: sí
 - `tsc --noEmit` y `lint` limpios: sí (sin errores)
-- Siguiente paso: revisión del Product Owner, fusionar a `main` y desplegar
+- Siguiente paso: revisiones fuera del repositorio a cargo del Product Owner
+
+## Despliegue
+
+A pedido del Product Owner se revisó el diff (solo textos visibles; quedan menciones en comentarios), compiló el build de producción y se fusionó a `main` (`be13a0b`). En producción, portada, registro y recuperación muestran FundScout y el registro ya no menciona la prueba.
