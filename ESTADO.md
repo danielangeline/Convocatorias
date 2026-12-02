@@ -539,7 +539,7 @@ Esperan al Product Owner. No bloquean el Sprint 1.
 ## Hallazgos no planificados
 
 - ~~**(Sesión 043, despliegue)** avisos de `npm audit` en Next.js 16.4.3~~ — **resuelto en la 045** con 16.5.0.
-- **(Sesión 045)** `npm audit` con desarrollo: `cross-spawn` crítico y `minimatch` moderado (anteriores a la 045; `npm audit fix` sin cambio mayor). Falta decidirlo.
+- ~~**(Sesión 045)** `cross-spawn` crítico y `minimatch` moderado~~ — **resueltos** con `npm audit fix` (solo dependencias de desarrollo; quedan los 2 de `uuid`).
 - **(Sesión 043)** La portada muestra `app.fundscout.co` en el buscador ilustrativo (viene del diseño): confirmar que el dominio es propio. Las fechas de ejemplo vencen entre diciembre de 2026 y marzo de 2027.
 - **(Sesión 043)** El pie del diseño traía Términos, Privacidad, Tratamiento de datos, razón social y correo sin llenar; se omitieron hasta tener los textos.
 - ~~**(Sesión 042)** 14 modales con la clase `bg-overlay\x01`~~ — **resuelto al cierre de la 042** a pedido del Product Owner: 15 apariciones en 14 archivos; el fondo del modal vuelve a oscurecerse (comprobado en pantalla).
