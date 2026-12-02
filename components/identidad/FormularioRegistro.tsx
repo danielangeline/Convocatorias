@@ -97,7 +97,7 @@ export function FormularioRegistro({ puertaInicial }: { puertaInicial: Puerta })
         className={`w-full ${consiente ? "" : "opacity-50"}`}
         disabled={enviando}
       >
-        {enviando ? "Creando cuenta…" : rol === "empresa" ? "Crear cuenta y empezar la prueba" : "Crear cuenta de consultor"}
+        {enviando ? "Creando cuenta…" : rol === "empresa" ? "Crear cuenta gratis" : "Crear cuenta de consultor"}
       </Button>
       {rol === "empresa" && (
         <p className="text-center text-[13px] text-ink-3">Plan Gratis sin vencimiento. Sin tarjeta de crédito.</p>

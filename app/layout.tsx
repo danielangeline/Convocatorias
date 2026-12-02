@@ -22,7 +22,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FundRadar · Convocatorias de financiación",
+  title: "FundScout · Convocatorias de financiación",
   description:
     "Encuentra, postúlate y haz seguimiento a convocatorias de financiación para tu empresa en Colombia.",
 };

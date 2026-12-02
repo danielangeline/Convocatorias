@@ -15,12 +15,12 @@ export default async function IdentidadLayout({ children }: { children: React.Re
   return (
     <div className="flex min-h-screen flex-wrap bg-bg">
       <section
-        aria-label="FundRadar"
+        aria-label="FundScout"
         className="flex flex-[1_1_460px] flex-col justify-between gap-6 bg-[#0a1a22] px-6 py-6 text-white sm:gap-10 sm:px-12 sm:py-12"
       >
-        <Link href="/" aria-label="FundRadar, ir al inicio" className="inline-flex items-center gap-2.5 self-start">
+        <Link href="/" aria-label="FundScout, ir al inicio" className="inline-flex items-center gap-2.5 self-start">
           <LogoMarca className="text-[#7cc3d2]" />
-          <span className="font-display text-[22px] font-semibold leading-none">FundRadar</span>
+          <span className="font-display text-[22px] font-semibold leading-none">FundScout</span>
         </Link>
 
         <div>

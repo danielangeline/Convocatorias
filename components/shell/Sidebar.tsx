@@ -106,7 +106,7 @@ export function Sidebar({
   return (
     <div className="flex h-full flex-col bg-surface">
       <div className="px-5 pb-3.5 pt-5">
-        <Link href={grupos[0]?.items[0]?.href ?? "/"} onClick={alNavegar} aria-label="FundRadar, ir al inicio">
+        <Link href={grupos[0]?.items[0]?.href ?? "/"} onClick={alNavegar} aria-label="FundScout, ir al inicio">
           <Logo subtitulo={PORTAL[rol]} />
         </Link>
       </div>

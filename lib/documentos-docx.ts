@@ -57,7 +57,7 @@ export async function documentoAWord(doc: DocumentoServidor): Promise<Buffer> {
   );
 
   const word = new Document({
-    creator: "FundRadar",
+    creator: "FundScout",
     title: doc.titulo,
     styles: { default: { document: { run: { font: "Calibri", size: 24 } } } },
     sections: [{ children: cuerpo }],

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Símbolo FundRadar: dos anillos concéntricos en `--pri` y un punto ámbar (el "ping"). */
+/** Símbolo FundScout: dos anillos concéntricos en `--pri` y un punto ámbar (el "ping"). */
 export function LogoMarca({ className, tamano = 34 }: { className?: string; tamano?: number }) {
   return (
     <svg
@@ -30,7 +30,7 @@ export function Logo({ subtitulo, compacto = false }: { subtitulo?: string; comp
             compacto ? "text-lg" : "text-[22px]"
           )}
         >
-          Fund<span className="text-pri-text">Radar</span>
+          Fund<span className="text-pri-text">Scout</span>
         </span>
         {subtitulo && !compacto && <span className="mt-[3px] block text-xs text-ink-3">{subtitulo}</span>}
       </span>
