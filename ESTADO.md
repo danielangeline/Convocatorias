@@ -549,7 +549,7 @@ Esperan al Product Owner. No bloquean el Sprint 1.
 
 ## Hallazgos no planificados
 
-- **(Sesión 047) Importante:** en la base de producción siguen 16 cuentas `admin.carga.*@example.com` de pruebas de carga masiva de sesiones anteriores (presumiblemente administradoras). No se borraron: requiere autorización. Revisar también su rol.
+- **(Sesión 047) Importante:** 16 cuentas `admin.carga.*@example.com` con rol administrador, sin MFA, siguen en producción. El Product Owner autorizó borrarlas (8-dic), pero **ninguna se borró**: son `creado_por` o `publicado_por` de 165 convocatorias reales del catálogo. Falta decidir entre vaciar esos dos campos y borrarlas, o bloquearlas conservando el historial.
 - **(Sesión 047)** Al borrar una cuenta o una convocatoria, las filas de `tdr_empresa` caen en cascada pero los archivos quedan en el bucket `tdr-empresa`.
 - **(Sesión 047)** Una convocatoria del catálogo (DEVCOM BAA) tiene el nombre de una persona como entidad convocante.
 - **(Sesión 046)** `supabase/tests/paises_y_moneda.sql` falla en 2 comprobaciones que dependen de los datos y no del código: supone que no hay tasa USD (hay una desde el 4-nov) y que toda convocatoria previa admite a Colombia (la carga de la 041 trajo 50 que no). Reescribirlas con datos propios.
