@@ -92,6 +92,7 @@ try {
         base("vencida", { fecha_cierre: "2020-01-01" }),
         base("TDR roto", { documentos: "https://example.org/no-existe-tdr.pdf=TDR" }),
         base("completa"),
+        base("sin Colombia", { paises: "PE|MX", cobertura_nacional: "no" }),
       ],
     },
   });
@@ -105,6 +106,7 @@ try {
   ok(estado(4) === "rechazada", `vencida → ${estado(4)}`);
   ok(estado(5) === "borrador" && /TDR/.test(r[5]?.motivo ?? ""), `TDR que no descarga → borrador: ${r[5]?.motivo}`);
   ok(estado(6) === "duplicada", `repetida en la misma entrega → ${estado(6)}`);
+  ok(estado(7) === "rechazada" && (r[7]?.errores ?? []).some((e) => /Colombia/.test(e)), `no abierta a Colombia → ${estado(7)} (RN-42, 8-dic)`);
 
   const { data: fuente } = await svc.from("fuentes").select("id, activa, tipo_entidad").eq("nombre", FUENTE).maybeSingle();
   ok(fuente?.activa === true && fuente?.tipo_entidad === "Cooperación internacional", "registró la fuente nueva (RF-04)");
@@ -125,8 +127,8 @@ try {
 
   console.log("— RF-122 · registro");
   const { data: entregas } = await svc.from("entregas_agente").select("recibidas, publicadas, borradores, duplicadas, rechazadas").gte("recibida_at", inicio);
-  const grande = (entregas ?? []).find((e) => e.recibidas === 7);
-  ok(grande && grande.publicadas === 1 && grande.borradores === 2 && grande.duplicadas === 1 && grande.rechazadas === 3, `entrega registrada: ${JSON.stringify(grande)}`);
+  const grande = (entregas ?? []).find((e) => e.recibidas === 8);
+  ok(grande && grande.publicadas === 1 && grande.borradores === 2 && grande.duplicadas === 1 && grande.rechazadas === 4, `entrega registrada: ${JSON.stringify(grande)}`);
 } catch (e) {
   console.error(e);
   fallas++;

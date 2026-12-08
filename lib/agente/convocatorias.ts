@@ -183,6 +183,14 @@ export async function recibirEntrega(cuerpo: unknown): Promise<
       resultados.push({ nombre, estado: "rechazada", errores: traducida.errores });
       continue;
     }
+    // RN-42 (8-dic, decisión del Product Owner) · El agente solo entrega lo que Colombia puede postular.
+    const elegible = traducida.ficha.p_datos;
+    const conColombia =
+      elegible.todos_los_paises === true || (Array.isArray(elegible.paises) && (elegible.paises as string[]).includes("CO"));
+    if (!conColombia) {
+      resultados.push({ nombre, estado: "rechazada", errores: ["paises: Colombia no puede postularse; el agente solo entrega convocatorias abiertas a Colombia (TODOS o una lista con CO)."] });
+      continue;
+    }
     const clave = claveDuplicado(celdas.nombre, celdas.entidad_convocante);
     if (listas.existentes.has(clave)) {
       resultados.push({ nombre, estado: "duplicada", motivo: "Ya existe una convocatoria con este nombre y esta entidad." });

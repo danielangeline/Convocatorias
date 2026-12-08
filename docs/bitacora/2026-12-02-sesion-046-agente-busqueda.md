@@ -37,6 +37,8 @@ Pedido del Product Owner: «un agente o una automatización que cada 2 o 3 días
 - El Product Owner configuró `AGENTE_CLAVE_SHA256` en Vercel (con redespliegue) y `AGENTE_CLAVE` con red completa en el entorno de la nube. Comprobado en producción: 401 sin clave y con una falsa; 200 con la buena.
 - Tarea programada `trig_015uRc8Gvvf1orX4zW2vZM3Q`, cron `0 11 */2 * *`, Sonnet 5.5, herramientas Bash, Read, Write, Glob, Grep, WebSearch y WebFetch. El servidor le adjuntó los conectores de la cuenta (Zapier, Google Drive, Apollo, Canva y otros), que el agente no necesita. Lanzar la corrida desde aquí fue denegado por el clasificador de permisos: la primera es la automática del 9-dic o la que lance el Product Owner desde la página.
 
+- **Mínimo 10 y solo abiertas a Colombia (8-dic, decisión del Product Owner):** «que siempre que corra saque por lo menos 10 nuevas… no debe parar hasta encontrar unas que sirvan para Colombia, no importa el país». RN-42, CU-52, RF-121 y la regla 4 de `CLAUDE.md` actualizadas; el servidor rechaza lo que no admite a Colombia; instrucciones del agente con la meta obligatoria de 10, la regla de Colombia y fuentes por región (Colombia, Latinoamérica, EE. UU. y Canadá, Europa, Asia y Oceanía, África y Medio Oriente, multilaterales); mensaje de la tarea actualizado. Conectores quitados de la tarea a pedido del Product Owner. `prueba-agente-busqueda.mjs` 27/27 con el caso nuevo. El mínimo no autoriza inventar: si el agente agota fuentes y tiempo sin llegar a 10, lo dice en el informe.
+
 ## Qué quedó abierto
 
 1. Fusionar a `main`, push y desplegar; poner `AGENTE_CLAVE_SHA256` en Vercel.
