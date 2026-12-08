@@ -32,6 +32,11 @@ Pedido del Product Owner: «un agente o una automatización que cada 2 o 3 días
 - **Clave propia en vez de una cuenta de administrador para el agente:** un administrador exige MFA y solo lo crea el Propietario (RN-31); una cuenta-robot con TOTP en el servidor rompería esa regla. Descartado también ampliar `privado.es_admin()` a la sesión de servicio: cambiaría el sentido de una función que usan muchas políticas; se añadió `privado.es_servicio()` solo en las dos funciones que la necesitan.
 - **Alcance mundial** (Product Owner): el agente puede cargar convocatorias de otros países; la plataforma ya filtra por país (RN-39).
 
+## Configuración y programación (8-dic)
+
+- El Product Owner configuró `AGENTE_CLAVE_SHA256` en Vercel (con redespliegue) y `AGENTE_CLAVE` con red completa en el entorno de la nube. Comprobado en producción: 401 sin clave y con una falsa; 200 con la buena.
+- Tarea programada `trig_015uRc8Gvvf1orX4zW2vZM3Q`, cron `0 11 */2 * *`, Sonnet 5.5, herramientas Bash, Read, Write, Glob, Grep, WebSearch y WebFetch. El servidor le adjuntó los conectores de la cuenta (Zapier, Google Drive, Apollo, Canva y otros), que el agente no necesita. Lanzar la corrida desde aquí fue denegado por el clasificador de permisos: la primera es la automática del 9-dic o la que lance el Product Owner desde la página.
+
 ## Qué quedó abierto
 
 1. Fusionar a `main`, push y desplegar; poner `AGENTE_CLAVE_SHA256` en Vercel.
