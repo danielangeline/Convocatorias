@@ -5,4 +5,5 @@ export const TIPO_CONSUMO_LABEL: Record<string, string> = {
   estructuracion: "Proyecto con IA",
   edicion_apartado: "Apartado de proyecto",
   transcripcion: "Dictado",
+  diagnostico: "Preguntas de precisión",
 };

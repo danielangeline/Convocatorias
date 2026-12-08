@@ -1,6 +1,6 @@
 import "server-only";
-import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
-import { dividirPorPendientes } from "@/lib/documentos";
+import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
+import { bloquesDe, dividirPorPendientes } from "@/lib/documentos";
 import type { DocumentoServidor } from "@/lib/types";
 
 /**
@@ -8,6 +8,34 @@ import type { DocumentoServidor } from "@/lib/types";
  * contenido guardado, sin pasar por Storage (docs/04 §8.3). Los pendientes van
  * resaltados en amarillo para que la empresa los complete antes de radicar.
  */
+
+const corridas = (texto: string, negrita = false) =>
+  dividirPorPendientes(texto).map(
+    (parte) =>
+      new TextRun({
+        text: parte.texto,
+        highlight: parte.pendiente ? "yellow" : undefined,
+        bold: parte.pendiente || negrita || undefined,
+        size: 20,
+      })
+  );
+
+function tabla(filas: string[][]): Table {
+  const columnas = Math.max(...filas.map((f) => f.length));
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: filas.map(
+      (fila, i) =>
+        new TableRow({
+          tableHeader: i === 0,
+          children: Array.from(
+            { length: columnas },
+            (_, c) => new TableCell({ margins: { left: 80, right: 80 }, children: [new Paragraph({ children: corridas(fila[c] ?? "", i === 0) })] })
+          ),
+        })
+    ),
+  });
+}
 
 function parrafo(texto: string): Paragraph {
   const lista = /^\s*(-|\d+\.)\s+/.test(texto);
@@ -26,7 +54,7 @@ function parrafo(texto: string): Paragraph {
 }
 
 export async function documentoAWord(doc: DocumentoServidor): Promise<Buffer> {
-  const cuerpo: Paragraph[] = [
+  const cuerpo: (Paragraph | Table)[] = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(doc.titulo)] }),
     new Paragraph({
       spacing: { after: 240 },
@@ -37,8 +65,14 @@ export async function documentoAWord(doc: DocumentoServidor): Promise<Buffer> {
   ];
   for (const seccion of doc.secciones) {
     cuerpo.push(new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 240, after: 120 }, children: [new TextRun(seccion.titulo)] }));
-    for (const linea of seccion.contenido.split("\n")) {
-      if (linea.trim()) cuerpo.push(parrafo(linea));
+    for (const bloque of bloquesDe(seccion.contenido)) {
+      if (bloque.tipo === "tabla") {
+        cuerpo.push(tabla(bloque.filas), new Paragraph({}));
+        continue;
+      }
+      for (const linea of bloque.texto.split("\n")) {
+        if (linea.trim()) cuerpo.push(parrafo(linea));
+      }
     }
   }
   cuerpo.push(

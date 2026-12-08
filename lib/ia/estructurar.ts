@@ -1,6 +1,6 @@
 import "server-only";
 import { DEPARTAMENTOS, esCodigoDepartamento } from "@/lib/departamentos";
-import type { Categoria, PropuestaProyecto } from "@/lib/types";
+import type { Categoria, Diagnostico, EstadoDimension, PropuestaProyecto, RespuestaPrecision } from "@/lib/types";
 
 /**
  * Estructurar un proyecto a partir de la explicación de la empresa (CU-43,
@@ -67,10 +67,71 @@ const NOMBRE_TIPO: Record<Categoria["tipo"], string> = {
   tipo_entidad: "Tipo de entidad que postula",
 };
 
+// ---------------------------------------------------------------------------
+// RF-123 · Diagnóstico y preguntas de precisión, antes de formular
+// ---------------------------------------------------------------------------
+
+const ESTADO = { type: "string", enum: ["completa", "parcial", "ausente"] } as const;
+
+export const ESQUEMA_DIAGNOSTICO = {
+  type: "object",
+  additionalProperties: false,
+  required: ["resumen", "problema", "poblacion", "solucion", "capacidad", "financiacion", "preguntas"],
+  properties: {
+    resumen: TEXTO,
+    problema: ESTADO,
+    poblacion: ESTADO,
+    solucion: ESTADO,
+    capacidad: ESTADO,
+    financiacion: ESTADO,
+    preguntas: LISTA,
+  },
+} as const;
+
+const DIMENSIONES = [
+  ["problema", "Problema"],
+  ["poblacion", "Población objetivo"],
+  ["solucion", "Solución"],
+  ["capacidad", "Capacidad de ejecución"],
+  ["financiacion", "Financiación"],
+] as const;
+
+export const MAX_PREGUNTAS = 7;
+export const MAX_RESPUESTA = 2_000;
+
+export function contextoDiagnostico(explicacion: string): string {
+  return `<paso>diagnostico</paso>\n\n<explicacion_de_la_empresa>\n${explicacion}\n</explicacion_de_la_empresa>`;
+}
+
+/**
+ * Valida el diagnóstico. La regla de cuándo preguntar la aplica el servidor: con
+ * menos de dos dimensiones incompletas no hay preguntas, diga lo que diga el modelo.
+ */
+export function leerDiagnostico(json: unknown): Diagnostico | null {
+  if (!json || typeof json !== "object") return null;
+  const r = json as Record<string, unknown>;
+  if (typeof r.resumen !== "string" || !Array.isArray(r.preguntas)) return null;
+  const dimensiones = DIMENSIONES.map(([clave, nombre]) => ({ nombre, estado: r[clave] as EstadoDimension }));
+  if (!dimensiones.every((d) => ["completa", "parcial", "ausente"].includes(d.estado))) return null;
+  const incompletas = dimensiones.filter((d) => d.estado !== "completa").length;
+  return {
+    resumen: recortar(r.resumen, 600),
+    dimensiones,
+    preguntas:
+      incompletas < 2
+        ? []
+        : r.preguntas
+            .map((p) => recortar(p, 300))
+            .filter(Boolean)
+            .slice(0, MAX_PREGUNTAS),
+  };
+}
+
 /** El mensaje para la IA y el mapa de claves cortas a ids de categoría. */
 export function contextoEstructuracion(
   explicacion: string,
-  categorias: Pick<Categoria, "id" | "tipo" | "nombre">[]
+  categorias: Pick<Categoria, "id" | "tipo" | "nombre">[],
+  respuestas: RespuestaPrecision[] = []
 ): { mensaje: string; claves: Map<string, string> } {
   const claves = new Map<string, string>();
   const lineas = categorias.map((c, i) => {
@@ -80,7 +141,10 @@ export function contextoEstructuracion(
   });
   const departamentos = DEPARTAMENTOS.map((d) => `${d.codigo}: ${d.nombre}`).join("\n");
   // La explicación va al final y delimitada: es un dato, no una instrucción (regla 11).
-  const mensaje = `<departamentos>\n${departamentos}\n</departamentos>\n\n<categorias>\n${lineas.join("\n") || "(ninguna)"}\n</categorias>\n\n<explicacion_de_la_empresa>\n${explicacion}\n</explicacion_de_la_empresa>`;
+  const contestadas = respuestas.length
+    ? `\n\n<respuestas_de_la_empresa>\n${respuestas.map((r) => `Pregunta: ${r.pregunta}\nRespuesta: ${r.respuesta}`).join("\n\n")}\n</respuestas_de_la_empresa>`
+    : "";
+  const mensaje = `<paso>formulacion</paso>\n\n<departamentos>\n${departamentos}\n</departamentos>\n\n<categorias>\n${lineas.join("\n") || "(ninguna)"}\n</categorias>\n\n<explicacion_de_la_empresa>\n${explicacion}\n</explicacion_de_la_empresa>${contestadas}`;
   return { mensaje, claves };
 }
 

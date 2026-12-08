@@ -142,3 +142,15 @@ Sustituye el rediseño visual de la sesión 031 (verde, Plus Jakarta). **No camb
 - **Fase 4 (hecha):** portal empresa; `/sugeridas` y `/guardadas` redirigen a `/convocatorias?tab=…`.
 - **Fase 5 (hecha):** portal consultor.
 - **Fase 6 (hecha):** panel admin (el editor de convocatoria conserva su ruta; sus pasos son anclas).
+
+### Sesión 047 · Preguntas de precisión y TdR de la empresa (RF-123..125)
+
+| Endpoint | Roles | Qué hace |
+|---|---|---|
+| `POST /api/proyectos/preguntas` | empresa | Diagnóstico de la idea y hasta 7 preguntas; sin créditos |
+| `POST /api/proyectos/estructurar` | empresa | Admite además `respuestas` a esas preguntas |
+| `GET /api/documentos/tdr?convocatoriaId=` | empresa | TdR propios y de la plataforma (fecha y confianza) |
+| `POST /api/documentos/tdr/subida` · `POST /api/documentos/tdr` | empresa | URL firmada de subida y registro del archivo |
+| `DELETE /api/documentos/tdr/[id]` | empresa | Quita un TdR propio |
+
+Storage pasa a 4 buckets (`tdr-empresa`, privado).

@@ -5,12 +5,12 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { crearClienteServicio, crearClienteServidor } from "@/lib/supabase/servidor";
 import { COLUMNAS_CONVOCATORIA, aConvocatoria, type FilaConvocatoria } from "@/lib/catalogo";
 import { COLUMNAS_PROYECTO, aProyecto, type FilaProyecto } from "@/lib/proyectos-servidor";
-import { contenidoASecciones, pendientesDe, seccionesAContenido } from "@/lib/documentos";
+import { completarMarcas, contenidoASecciones, pendientesDe, seccionesAContenido } from "@/lib/documentos";
 import { obtenerSesion } from "@/lib/auth";
 import { PLAZO_IA_MS, ErrorIA, redactar } from "@/lib/ia";
 import { contextoAjuste, contextoGeneracion } from "@/lib/ia/contexto";
-import { textoDeAdjuntos } from "@/lib/ia/adjuntos";
-import { fechaColombia } from "@/lib/fechas";
+import { terminosDeReferencia } from "@/lib/ia/adjuntos";
+import { fechaColombia, hoyColombia } from "@/lib/fechas";
 import type { DocumentoGenerado, DocumentoServidor, EstadoDocumento } from "@/lib/types";
 
 /**
@@ -226,8 +226,24 @@ export function costo(entrada: number | null, salida: number | null, precioEntra
   return Number((((entrada ?? 0) * precioEntrada + (salida ?? 0) * precioSalida) / 1_000_000).toFixed(6));
 }
 
+class SinTerminos extends Error {
+  constructor() {
+    super("Sin términos de referencia legibles");
+  }
+}
+
 function mensajeFallo(e: unknown): { status: number; error: string; registro: string; entrada: number | null; salida: number | null } {
   const base = " No se descontó ningún crédito. Puedes intentarlo de nuevo.";
+  if (e instanceof SinTerminos) {
+    return {
+      status: 409,
+      error:
+        "No hay términos de referencia que podamos leer para esta convocatoria. Carga los tuyos en PDF o Word (.docx) y vuelve a generar. No se descontó ningún crédito.",
+      registro: e.message,
+      entrada: null,
+      salida: null,
+    };
+  }
   if (e instanceof ErrorIA) {
     return {
       status: e.motivo === "plazo" ? 504 : 502,
@@ -294,20 +310,22 @@ export async function generarDocumento(usuarioId: string, cuerpo: Cuerpo): Promi
   try {
     const { proyecto, convocatoria, empresa } = await proyectoYConvocatoria(proyectoId, convocatoriaId);
     if (!proyecto || !convocatoria) throw new Error("No se pudo leer el proyecto o la convocatoria");
-    const adjuntos = await textoDeAdjuntos(convocatoriaId, inicio.tope_caracteres_tdr);
-    if (adjuntos.neutralizadas > 0) {
-      console.warn(`IA: ${adjuntos.neutralizadas} líneas neutralizadas en los adjuntos de ${convocatoriaId} (RNF-31)`);
+    const terminos = await terminosDeReferencia(usuarioId, convocatoriaId, inicio.tope_caracteres_tdr);
+    if (terminos.neutralizadas > 0) {
+      console.warn(`IA: ${terminos.neutralizadas} líneas neutralizadas en los adjuntos de ${convocatoriaId} (RNF-31)`);
     }
+    // RF-124: sin TdR legibles no se arma el documento ni se cobra.
+    if (terminos.empresa.length + terminos.plataforma.length === 0) throw new SinTerminos();
 
     const r = await redactar({
       modelo: inicio.modelo,
       instrucciones: inicio.plantilla,
-      mensaje: contextoGeneracion({ proyecto, empresa, convocatoria, adjuntos: adjuntos.adjuntos }),
+      mensaje: contextoGeneracion({ proyecto, empresa, convocatoria, terminos, hoy: hoyColombia() }),
       maxTokensSalida: MAX_TOKENS_SALIDA,
       plazoMs: PLAZO_IA_MS,
     });
 
-    const contenido = seccionesAContenido(r.secciones);
+    const contenido = completarMarcas(seccionesAContenido(r.secciones));
     const { error: eFin } = await servicio.rpc("completar_generacion", {
       p_documento: inicio.documento_id,
       p_titulo: r.titulo.slice(0, 300),
@@ -475,7 +493,7 @@ export async function ajustarDocumento(
       plazoMs: PLAZO_IA_MS,
     });
 
-    const contenido = seccionesAContenido(r.secciones);
+    const contenido = completarMarcas(seccionesAContenido(r.secciones));
     const { error: eFin } = await servicio.rpc("completar_ajuste", {
       p_usuario: usuarioId,
       p_documento: id,

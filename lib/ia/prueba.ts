@@ -71,6 +71,23 @@ export const proveedorPrueba: ProveedorIA = {
     if (p.mensaje.includes("FALLA_IA_PRUEBA")) {
       throw new ErrorIA("Fallo simulado del proveedor de prueba", "proveedor", tokensEntrada, 0);
     }
+    // RF-123: diagnóstico. `IDEA_COMPLETA_PRUEBA` no deja nada que preguntar.
+    if ("preguntas" in ((p.esquema as { properties?: Record<string, unknown> }).properties ?? {})) {
+      const completa = p.mensaje.includes("IDEA_COMPLETA_PRUEBA");
+      return {
+        json: {
+          resumen: "Resumen de prueba de la idea.",
+          problema: "completa",
+          poblacion: "completa",
+          solucion: "completa",
+          capacidad: completa ? "completa" : "ausente",
+          financiacion: completa ? "completa" : "parcial",
+          preguntas: ["¿Cuánto dinero necesitas?", "¿Quién ejecutará el proyecto?"],
+        },
+        tokensEntrada,
+        tokensSalida: 60,
+      };
+    }
     // RF-109: la edición de un apartado pide otro esquema.
     if ("texto" in ((p.esquema as { properties?: Record<string, unknown> }).properties ?? {})) {
       const actual = p.mensaje.match(/<texto_actual>\n?([\s\S]*?)\n?<\/texto_actual>/)?.[1]?.trim() ?? "";

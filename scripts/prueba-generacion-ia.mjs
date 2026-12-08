@@ -15,6 +15,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import crypto from "node:crypto";
 import { prepararPlanes } from "./plan-prueba.mjs";
+import { Document, Packer, Paragraph } from "docx";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const APP = process.env.PRUEBA_URL ?? "http://localhost:3000";
@@ -89,6 +90,14 @@ try {
   };
   const cA = await crearConvocatoria(`Convocatoria IA ${sufijo}`, enDias(20));
   const cV = await crearConvocatoria(`Convocatoria vencida ${sufijo}`, enDias(-1));
+  // RF-124: sin TdR legibles no se genera. Un .docx real sirve de término de referencia.
+  const tdr = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("1. Objeto: financiar proyectos de prueba. 2. Monto máximo según el numeral 2.")] }] }));
+  const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const sinTdr = await crearConvocatoria(`Convocatoria sin TdR ${sufijo}`, enDias(20));
+  const rutaTdr = `${cA}/tdr-${sufijo}.docx`;
+  const { error: eTdr } = await svc.storage.from("documentos-convocatorias").upload(rutaTdr, tdr, { contentType: DOCX });
+  if (eTdr) throw eTdr;
+  await svc.from("documentos_convocatoria").insert({ convocatoria_id: cA, tipo_doc: "TDR", nombre: "TdR de prueba", storage_path: rutaTdr });
   const { data: p1 } = await svc.from("proyectos").insert({ usuario_id: e1.id, nombre: `Proyecto IA ${sufijo}`, problema: "Riego costoso" }).select("id").single();
   const { data: pFalla } = await svc.from("proyectos").insert({ usuario_id: e1.id, nombre: `Proyecto FALLA_IA_PRUEBA ${sufijo}` }).select("id").single();
   const { data: p2 } = await svc.from("proyectos").insert({ usuario_id: e2.id, nombre: `Proyecto ajeno ${sufijo}` }).select("id").single();
@@ -115,6 +124,24 @@ try {
   const { count: reservas } = await svc.from("documentos_generados").select("id", { count: "exact", head: true }).eq("usuario_id", e1.id);
   ok(reservas === 0, "RN-17: la reserva del fallo se libera");
 
+  // --- TdR de la empresa (RF-124) -------------------------------------------------------
+  const sin = await api(e1, "POST", "/api/documentos/generar", { proyectoId: p1.id, convocatoriaId: sinTdr });
+  ok(sin.status === 409 && /términos de referencia/.test(sin.json?.error ?? "") && (await creditos(e1.id)).creditos_usados_periodo === 0,
+    `RF-124: sin TdR no genera ni cobra (${sin.status})`);
+  const firma = await api(e1, "POST", "/api/documentos/tdr/subida", { convocatoriaId: sinTdr, extension: "docx", tamanoBytes: tdr.length });
+  ok(firma.status === 200 && firma.json.datos.ruta.startsWith(`${e1.id}/`), `RF-124: firma la subida en la carpeta de la empresa (${firma.status})`);
+  const subida = await e1.cliente.storage.from("tdr-empresa").uploadToSignedUrl(firma.json.datos.ruta, firma.json.datos.token, tdr, { contentType: DOCX });
+  ok(!subida.error, `RF-124: sube el archivo (${subida.error?.message ?? "ok"})`);
+  const reg = await api(e1, "POST", "/api/documentos/tdr", { convocatoriaId: sinTdr, id: firma.json.datos.id, extension: "docx", nombre: "mis-terminos.docx" });
+  ok(reg.status === 201, `RF-124: lo registra (${reg.status})`);
+  ok((await api(e2, "GET", `/api/documentos/tdr?convocatoriaId=${sinTdr}`)).json?.datos?.propios?.length === 0, "RN-30: otra empresa no ve mis TdR");
+  ok((await e2.cliente.from("tdr_empresa").select("id")).data?.length === 0, "RN-30: ni por la tabla");
+  ok(!!(await e2.cliente.storage.from("tdr-empresa").download(firma.json.datos.ruta)).error, "RN-24: ni descarga el archivo");
+  ok((await api(e2, "DELETE", `/api/documentos/tdr/${firma.json.datos.id}`)).status === 404, "RN-30: ni lo quita -> 404");
+  ok((await api(e1, "POST", "/api/documentos/tdr/subida", { convocatoriaId: sinTdr, extension: "zip", tamanoBytes: 10 })).status === 415, "RF-124: otro formato -> 415");
+  ok((await api(a, "GET", `/api/documentos/tdr?convocatoriaId=${sinTdr}`)).status === 403, "RNF-30: el consultor no -> 403");
+  ok((await api(e1, "DELETE", `/api/documentos/tdr/${firma.json.datos.id}`)).status === 200, "RF-124: la dueña lo quita");
+
   // --- Generar (CU-33) ------------------------------------------------------------------
   const t0 = Date.now();
   const gen = await api(e1, "POST", "/api/documentos/generar", { proyectoId: p1.id, convocatoriaId: cA });
@@ -123,9 +150,9 @@ try {
   ok((await creditos(e1.id)).creditos_usados_periodo === 100, "RF-48: descuenta la tarifa de generar (100)");
   const leido = await api(e1, "GET", `/api/documentos/${d1}`);
   const doc = leido.json?.datos;
-  ok(leido.status === 200 && doc?.secciones?.length === 9 && doc.secciones[0].titulo === "Resumen ejecutivo",
-    `RF-56: sin requisitos ni TDR, la estructura estándar (${doc?.secciones?.length} secciones)`);
-  ok(doc?.pendientes?.length === 9 && doc.estado === "generado" && doc.version === 1, "RF-57: los pendientes salen de los marcadores");
+  ok(leido.status === 200 && doc?.secciones?.length === 12 && doc.secciones[0].titulo === "Título del proyecto",
+    `RF-56: la estructura estándar (${doc?.secciones?.length} secciones)`);
+  ok(doc?.pendientes?.length === 12 && doc.estado === "generado" && doc.version === 1, "RF-57: los pendientes salen de los marcadores");
   const { data: consumo } = await svc.from("consumos_ia").select("tokens_entrada, tokens_salida, costo_estimado, modelo, plantilla_id, credito_descontado").eq("documento_id", d1).single();
   ok(consumo?.credito_descontado && consumo.tokens_entrada > 0 && Number(consumo.costo_estimado) > 0 && consumo.modelo && consumo.plantilla_id,
     `RF-52: consumo con tokens, costo (USD ${consumo?.costo_estimado}), modelo y plantilla`);
@@ -138,7 +165,7 @@ try {
   // --- Editar (RF-58) ------------------------------------------------------------------
   const secciones = doc.secciones.map((s, i) => (i === 0 ? { ...s, contenido: "Resumen escrito por la empresa." } : s));
   const editado = await api(e1, "PATCH", `/api/documentos/${d1}`, { secciones });
-  ok(editado.status === 200 && editado.json?.datos?.estado === "editado" && editado.json.datos.pendientes.length === 8 && editado.json.datos.ultimaEdicionPor === "empresa",
+  ok(editado.status === 200 && editado.json?.datos?.estado === "editado" && editado.json.datos.pendientes.length === 11 && editado.json.datos.ultimaEdicionPor === "empresa",
     "RF-58: edición libre, recalcula pendientes y marca editado");
   ok((await creditos(e1.id)).creditos_usados_periodo === 100, "RF-58: editar no cuesta");
   ok((await api(e2, "PATCH", `/api/documentos/${d1}`, { secciones })).status === 404, "RN-22: otra empresa no lo edita -> 404");
@@ -242,6 +269,8 @@ try {
   // cascada); en otro orden las cuentas quedaban vivas sin avisar.
   if (cuentas.length) await svc.from("encargos").delete().in("empresa_id", cuentas);
   for (const id of convocatorias) {
+    const { data: archivos } = await svc.storage.from("documentos-convocatorias").list(id);
+    if (archivos?.length) await svc.storage.from("documentos-convocatorias").remove(archivos.map((x) => `${id}/${x.name}`));
     await svc.from("documentos_generados").delete().eq("convocatoria_id", id);
     await svc.from("encargos").delete().eq("convocatoria_id", id);
     const { error } = await svc.from("convocatorias").delete().eq("id", id);

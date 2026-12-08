@@ -1145,3 +1145,11 @@ Valores iniciales: Gratis ninguna; Empresa Esencial todas menos `incluye_consult
 - **`convocatorias.cargada_por_agente_at`** timestamptz null: cuándo la creó el agente de búsqueda. Null para todo lo demás. `creado_por` y `publicado_por` quedan null en lo que crea y publica el agente (no es una persona).
 - **Tabla 45, `entregas_agente`:** `id` uuid PK; `recibida_at` timestamptz not null default now(); `recibidas`, `publicadas`, `borradores`, `duplicadas`, `rechazadas` int not null default 0; `detalle` jsonb not null default `'[]'` (por convocatoria: nombre, estado, id si se creó, motivo o errores). **RLS:** activada; lectura solo `privado.es_admin()`; sin políticas de escritura (escribe solo el cliente de servicio).
 - **`privado.es_servicio()`** `returns boolean`: `auth.jwt() ->> 'role' = 'service_role'`. **`guardar_convocatoria`** y **`publicar_convocatoria`** aceptan `privado.es_admin() or privado.es_servicio()` y se conceden también a `service_role`; para cualquier sesión de usuario no cambia nada. La clave de servicio de Supabase solo vive en el servidor (RNF-26); la usa únicamente la vía del agente después de comprobar su clave (RNF-38).
+
+### 9.40 Preguntas de precisión y TdR de la empresa *(nuevo v6, sesión 047 · CU-33, CU-43, RF-123..125 · migración `20261208100000`)*
+
+- **Tabla `tdr_empresa`**: `id`, `usuario_id` (propietario, RN-30), `convocatoria_id`, `nombre`, `storage_path` único, `tamano_bytes`, `creado_at`. RLS: la empresa lee solo los suyos; nadie escribe desde el cliente (escribe el servidor con `service_role` tras comprobar plan y propiedad). Máximo 3 por empresa y convocatoria.
+- **Bucket `tdr-empresa`**: privado, 20 MB, solo PDF y .docx, **sin políticas**: se sube por URL firmada que emite el servidor y solo el servidor lo lee.
+- **`consumos_ia.tipo`** admite `diagnostico` (sin créditos). `iniciar_diagnostico(usuario)` y `registrar_diagnostico(...)`, de `service_role`: mismas condiciones que crear con IA, una a la vez y 30 al día. Usa la plantilla activa de `plantillas_proyecto`.
+- **`privado.pendientes_de`** reconoce las cuatro marcas de RF-125.
+- **Plantillas**: versión nueva y activa de `plantillas_generacion` (tope de TdR 120 000 caracteres) y de `plantillas_proyecto`, con los dos prompts del Product Owner adaptados a la salida de la aplicación.

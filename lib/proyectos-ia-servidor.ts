@@ -4,7 +4,16 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { crearClienteServicio } from "@/lib/supabase/servidor";
 import { costo } from "@/lib/documentos-servidor";
 import { ErrorIA, proveedorIA } from "@/lib/ia";
-import { ESQUEMA_PROPUESTA, contextoEstructuracion, leerPropuesta } from "@/lib/ia/estructurar";
+import {
+  ESQUEMA_DIAGNOSTICO,
+  ESQUEMA_PROPUESTA,
+  MAX_PREGUNTAS,
+  MAX_RESPUESTA,
+  contextoDiagnostico,
+  contextoEstructuracion,
+  leerDiagnostico,
+  leerPropuesta,
+} from "@/lib/ia/estructurar";
 import {
   APARTADOS_IA,
   ESQUEMA_EDICION,
@@ -16,7 +25,7 @@ import {
   type ApartadoIA,
 } from "@/lib/ia/editar-apartado";
 import { obtenerProyecto } from "@/lib/proyectos-servidor";
-import type { Categoria, PropuestaProyecto } from "@/lib/types";
+import type { Categoria, Diagnostico, PropuestaProyecto, RespuestaPrecision } from "@/lib/types";
 
 /**
  * Crear el proyecto con IA a partir de una explicación (CU-43 · docs/05 §9.29).
@@ -56,6 +65,8 @@ const RECHAZOS: Record<string, { status: number; error: string }> = {
   sin_plantilla: { status: 503, error: "La IA no está disponible en este momento. Puedes llenar el formulario a mano." },
   estructuracion_no_encontrada: { status: 409, error: "La creación con IA se interrumpió. Intenta de nuevo." },
   transcripcion_en_curso: { status: 409, error: "Ya estamos transcribiendo un audio. Espera a que termine." },
+  diagnostico_en_curso: { status: 409, error: "Ya estamos revisando una idea. Espera a que termine." },
+  tope_diagnosticos: { status: 429, error: "Llegaste al tope de revisiones de hoy. Puedes crear el proyecto sin preguntas." },
   tope_transcripciones: { status: 429, error: "Llegaste al tope de dictados de hoy. Puedes seguir escribiendo la explicación." },
 };
 
@@ -79,11 +90,19 @@ type Inicio = {
   precio_salida_usd_mtok: number;
 };
 
-export async function estructurarProyecto(
-  usuarioId: string,
-  cuerpo: Record<string, unknown> | null
-): Promise<Resultado<PropuestaProyecto>> {
-  const explicacion = typeof cuerpo?.explicacion === "string" ? cuerpo.explicacion.trim() : "";
+/** RF-123: solo pares pregunta-respuesta contestados, con topes. */
+function leerRespuestas(v: unknown): RespuestaPrecision[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, MAX_PREGUNTAS)
+    .map((r) => ({
+      pregunta: typeof r?.pregunta === "string" ? r.pregunta.trim().slice(0, 300) : "",
+      respuesta: typeof r?.respuesta === "string" ? r.respuesta.trim().slice(0, MAX_RESPUESTA) : "",
+    }))
+    .filter((r) => r.pregunta && r.respuesta);
+}
+
+function errorDeExplicacion(explicacion: string): { ok: false; status: number; error: string } | null {
   if (explicacion.length < MIN_EXPLICACION) {
     return {
       ok: false,
@@ -94,6 +113,66 @@ export async function estructurarProyecto(
   if (explicacion.length > MAX_EXPLICACION) {
     return { ok: false, status: 400, error: "La explicación es demasiado larga (máximo 8.000 caracteres)." };
   }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Diagnóstico y preguntas (RF-123): sin créditos
+// ---------------------------------------------------------------------------
+
+export async function diagnosticarIdea(usuarioId: string, cuerpo: Record<string, unknown> | null): Promise<Resultado<Diagnostico>> {
+  const explicacion = typeof cuerpo?.explicacion === "string" ? cuerpo.explicacion.trim() : "";
+  const invalida = errorDeExplicacion(explicacion);
+  if (invalida) return invalida;
+
+  const servicio = crearClienteServicio();
+  const { data: inicio, error: eInicio } = await servicio
+    .rpc("iniciar_diagnostico", { p_usuario: usuarioId })
+    .single<Omit<Inicio, "reserva_id"> & { consumo_id: string }>();
+  if (eInicio) return rechazo(eInicio, "iniciar el diagnóstico");
+
+  const t0 = Date.now();
+  const precioEntrada = Number(inicio.precio_entrada_usd_mtok);
+  const precioSalida = Number(inicio.precio_salida_usd_mtok);
+  const registrar = (exito: boolean, mensaje: string | null, entrada: number | null, salida: number | null) =>
+    servicio.rpc("registrar_diagnostico", {
+      p_consumo: inicio.consumo_id,
+      p_exito: exito,
+      p_mensaje: mensaje,
+      p_tokens_entrada: entrada,
+      p_tokens_salida: salida,
+      p_costo: costo(entrada, salida, precioEntrada, precioSalida),
+      p_duracion_ms: Date.now() - t0,
+    });
+  try {
+    const r = await proveedorIA().estructurar({
+      modelo: inicio.modelo,
+      instrucciones: inicio.instrucciones,
+      mensaje: contextoDiagnostico(explicacion),
+      esquema: ESQUEMA_DIAGNOSTICO as unknown as Record<string, unknown>,
+      maxTokensSalida: 2_000,
+      plazoMs: PLAZO_EDICION_MS,
+    });
+    const diagnostico = leerDiagnostico(r.json);
+    if (!diagnostico) throw new ErrorIA("La respuesta del modelo no tiene la forma esperada", "respuesta_invalida", r.tokensEntrada, r.tokensSalida);
+    await registrar(true, null, r.tokensEntrada, r.tokensSalida);
+    return { ok: true, datos: diagnostico };
+  } catch (e) {
+    const ia = e instanceof ErrorIA ? e : null;
+    console.error("Proyectos con IA: el diagnóstico falló", e instanceof Error ? e.message : String(e));
+    await registrar(false, e instanceof Error ? e.message : String(e), ia?.tokensEntrada ?? null, ia?.tokensSalida ?? null);
+    return { ok: false, status: ia?.motivo === "plazo" ? 504 : 502, error: "No pudimos revisar tu idea. Puedes crear el proyecto sin preguntas." };
+  }
+}
+
+export async function estructurarProyecto(
+  usuarioId: string,
+  cuerpo: Record<string, unknown> | null
+): Promise<Resultado<PropuestaProyecto>> {
+  const explicacion = typeof cuerpo?.explicacion === "string" ? cuerpo.explicacion.trim() : "";
+  const invalida = errorDeExplicacion(explicacion);
+  if (invalida) return invalida;
+  const respuestas = leerRespuestas(cuerpo?.respuestas);
 
   const servicio = crearClienteServicio();
   const { data: cats, error: eCats } = await servicio.from("categorias").select("id, tipo, nombre").eq("activa", true).order("nombre");
@@ -114,7 +193,7 @@ export async function estructurarProyecto(
   let entrada: number | null = null;
   let salida: number | null = null;
   try {
-    const { mensaje, claves } = contextoEstructuracion(explicacion, (cats ?? []) as Pick<Categoria, "id" | "tipo" | "nombre">[]);
+    const { mensaje, claves } = contextoEstructuracion(explicacion, (cats ?? []) as Pick<Categoria, "id" | "tipo" | "nombre">[], respuestas);
     const r = await proveedorIA().estructurar({
       modelo: inicio.modelo,
       instrucciones: inicio.instrucciones,

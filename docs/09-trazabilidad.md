@@ -58,3 +58,10 @@
 
 *Especificación del MVP v6 · Plataforma de Gestión de Convocatorias · Septiembre 2026. Diagramas complementarios: `Arquitectura_Empresarial_MVP_v4.png` y `Modelo_de_Datos_IA_Creditos.png`, más los de la v2 y v3 para la base y el módulo de consultores.*
 
+### Sesión 047 · Prompts de formulación y adaptación
+
+| Requerimiento | Caso de uso | Relacionado con |
+|---|---|---|
+| RF-123 | CU-43 | RF-96, RF-99, RF-52, RN-37, RNF-23 |
+| RF-124 | CU-33 | RF-55, RN-23, RN-30, RNF-18, RNF-20, RNF-31 |
+| RF-125 | CU-33, CU-34 | RF-56, RF-57, RF-60, RF-63, RNF-23 |

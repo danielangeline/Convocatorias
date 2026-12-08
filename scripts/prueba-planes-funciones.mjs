@@ -12,6 +12,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import crypto from "node:crypto";
+import { Document, Packer, Paragraph } from "docx";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const APP = process.env.PRUEBA_URL ?? "http://localhost:3000";
@@ -41,6 +42,7 @@ const masDias = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864000
 const sufijo = crypto.randomBytes(3).toString("hex");
 const cuentas = [];
 let convocatoriaId = null;
+let rutaTdr;
 const EXPLICACION = "Somos una empresa de Boyacá que quiere instalar paneles solares en veinte fincas lecheras para bajar el costo de la energía y enfriar la leche. Buscamos cien millones de pesos y lo haríamos en doce meses.";
 
 try {
@@ -88,6 +90,12 @@ try {
   }).select("id").single();
   if (eC) throw eC;
   convocatoriaId = conv.id;
+  // RF-124: sin términos de referencia legibles no se genera.
+  const tdr = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("1. Objeto de la convocatoria de prueba.")] }] }));
+  rutaTdr = `${conv.id}/tdr-${sufijo}.docx`;
+  const { error: eTdr } = await svc.storage.from("documentos-convocatorias").upload(rutaTdr, tdr, { contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  if (eTdr) throw eTdr;
+  await svc.from("documentos_convocatoria").insert({ convocatoria_id: conv.id, tipo_doc: "TDR", nombre: "TdR de prueba", storage_path: rutaTdr });
   await svc.from("requisitos_convocatoria").insert([
     { convocatoria_id: conv.id, descripcion: "RUT", tipo: "documento", obligatorio: true, orden: 1 },
     { convocatoria_id: conv.id, descripcion: "Carta", tipo: "documento", obligatorio: true, orden: 2 },
@@ -167,6 +175,7 @@ try {
   }
   if (convocatoriaId) {
     await svc.from("requisitos_convocatoria").delete().eq("convocatoria_id", convocatoriaId);
+    if (rutaTdr) await svc.storage.from("documentos-convocatorias").remove([rutaTdr]);
     const { error } = await svc.from("convocatorias").delete().eq("id", convocatoriaId);
     if (error) console.log(`No se pudo borrar la convocatoria ${convocatoriaId}: ${error.message}`);
   }

@@ -161,7 +161,7 @@ grant select on proyectos_previos to authenticated;
 -- 0 · Cobertura (RNF-25): toda tabla de public con RLS y al menos una política
 -- ---------------------------------------------------------------------------
 
-select pg_temp.ok(count(*) = 41, 'hay 41 tablas en public (27 + departamentos y convocatoria_departamento, sesión 019, + encargo_historial, sesión 023, + encargo_propuestas, sesión 025, + documento_lecturas, sesión 026, + reservas_estructuracion, plantillas_proyecto y tarifas_ia, sesión 030, + convocatorias_guardadas, sesión 031, + paises, monedas, convocatoria_pais y tasas_referencia, sesión 033, + entregas_agente, sesión 046)') from pg_tables where schemaname = 'public';
+select pg_temp.ok(count(*) = 42, 'hay 42 tablas en public (27 + departamentos y convocatoria_departamento, sesión 019, + encargo_historial, sesión 023, + encargo_propuestas, sesión 025, + documento_lecturas, sesión 026, + reservas_estructuracion, plantillas_proyecto y tarifas_ia, sesión 030, + convocatorias_guardadas, sesión 031, + paises, monedas, convocatoria_pais y tasas_referencia, sesión 033, + entregas_agente, sesión 046, + tdr_empresa, sesión 047)') from pg_tables where schemaname = 'public';
 select pg_temp.ok(bool_and(c.relrowsecurity), 'todas las tablas tienen RLS habilitado')
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r';

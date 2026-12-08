@@ -19,7 +19,7 @@ import {
   Lock,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
-import { dividirPorPendientes, extraerPendientes, ESTADO_DOCUMENTO_LABEL, ESTADO_DOCUMENTO_ESTILO, EJEMPLOS_AJUSTE } from "@/lib/documentos";
+import { bloquesDe, dividirPorPendientes, extraerPendientes, ESTADO_DOCUMENTO_LABEL, ESTADO_DOCUMENTO_ESTILO, EJEMPLOS_AJUSTE } from "@/lib/documentos";
 import { textoCreditos, useAccesoSuscripcion, usePlanEfectivo, useCreditos, useTarifas } from "@/lib/hooks";
 import { AvisoFuncionBloqueada } from "@/components/plan/FuncionBloqueada";
 import { pedir } from "@/lib/pedir";
@@ -393,8 +393,6 @@ function SeccionEditable({
   onCancelar: () => void;
   onGuardar: (contenido: string) => void;
 }) {
-  const partes = dividirPorPendientes(seccion.contenido);
-
   return (
     <div id={`seccion-${seccion.id}`} className={cn("scroll-mt-24 rounded-md border p-5", resaltada && !editando ? "border-amber/30" : "border-line")}>
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -409,17 +407,7 @@ function SeccionEditable({
       {editando ? (
         <EditorSeccion contenidoInicial={seccion.contenido} guardando={guardando} onCancelar={onCancelar} onGuardar={onGuardar} />
       ) : (
-        <p className="whitespace-pre-line break-words text-sm leading-relaxed text-ink-2">
-          {partes.map((parte, i) =>
-            parte.pendiente ? (
-              <span key={i} className="rounded bg-amber-200/60 px-1 font-medium text-amber-ink">
-                {parte.texto}
-              </span>
-            ) : (
-              <span key={i}>{parte.texto}</span>
-            )
-          )}
-        </p>
+        <ContenidoSeccion contenido={seccion.contenido} />
       )}
     </div>
   );
@@ -455,6 +443,58 @@ function EditorSeccion({
           <Check className="h-3.5 w-3.5" /> {guardando ? "Guardando…" : "Guardar"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+function ConPendientes({ texto }: { texto: string }) {
+  return dividirPorPendientes(texto).map((parte, i) =>
+    parte.pendiente ? (
+      <span key={i} className="rounded bg-amber-200/60 px-1 font-medium text-amber-ink">
+        {parte.texto}
+      </span>
+    ) : (
+      <span key={i}>{parte.texto}</span>
+    )
+  );
+}
+
+/** RF-125 · Texto y tablas de una sección, con los pendientes resaltados. */
+function ContenidoSeccion({ contenido }: { contenido: string }) {
+  return (
+    <div className="space-y-3 break-words text-sm leading-relaxed text-ink-2">
+      {bloquesDe(contenido).map((b, i) =>
+        b.tipo === "texto" ? (
+          <p key={i} className="whitespace-pre-line">
+            <ConPendientes texto={b.texto} />
+          </p>
+        ) : (
+          <div key={i} className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr>
+                  {b.filas[0].map((c, j) => (
+                    <th key={j} className="border border-line bg-surface-2 px-2 py-1.5 font-semibold text-ink">
+                      <ConPendientes texto={c} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {b.filas.slice(1).map((fila, j) => (
+                  <tr key={j}>
+                    {fila.map((c, k) => (
+                      <td key={k} className="border border-line px-2 py-1.5 align-top">
+                        <ConPendientes texto={c} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
     </div>
   );
 }

@@ -2,7 +2,14 @@ import type { Convocatoria, DocumentoGenerado, Postulacion, Proyecto, SeccionDoc
 import { formatCOP, formatFecha } from "./utils";
 import { formatRangoConvocatoria } from "@/lib/monedas";
 
-const PATRON_COMPLETAR = /\[COMPLETAR:\s*([^\]]+)\]/g;
+// RF-57, RF-125 · Las marcas de lo que falta o hay que confirmar. La base tiene
+// el mismo patrón en `privado.pendientes_de`.
+const PATRON_COMPLETAR = /\[(COMPLETAR|PENDIENTE|ACLARAR CON LA ENTIDAD|SUGERENCIA POR VERIFICAR):\s*([^\]]+)\]/g;
+
+/** El texto de la lista: lo que falta va solo; aclaraciones y sugerencias dicen qué son. */
+function textoPendiente(m: RegExpMatchArray): string {
+  return m[1] === "COMPLETAR" || m[1] === "PENDIENTE" ? m[2].trim() : `${m[1]}: ${m[2].trim()}`;
+}
 
 function marcador(descripcion: string): string {
   return `[COMPLETAR: ${descripcion}]`;
@@ -119,7 +126,7 @@ export function extraerPendientes(secciones: SeccionDocumento[]): Array<{ seccio
   for (const seccion of secciones) {
     const coincidencias = seccion.contenido.matchAll(PATRON_COMPLETAR);
     for (const m of coincidencias) {
-      resultado.push({ seccionId: seccion.id, seccionTitulo: seccion.titulo, texto: m[1].trim() });
+      resultado.push({ seccionId: seccion.id, seccionTitulo: seccion.titulo, texto: textoPendiente(m) });
     }
   }
   return resultado;
@@ -194,8 +201,8 @@ function escapeHtml(texto: string): string {
 
 function resaltarPendientesHtml(textoEscapado: string): string {
   return textoEscapado.replace(
-    /\[COMPLETAR:\s*([^\]]+)\]/g,
-    '<span style="background:#fde68a;padding:0 4px;border-radius:3px;">[COMPLETAR: $1]</span>'
+    PATRON_COMPLETAR,
+    '<span style="background:#fde68a;padding:0 4px;border-radius:3px;">[$1: $2]</span>'
   );
 }
 
@@ -302,6 +309,46 @@ export function contenidoASecciones(contenido: string | null): SeccionDocumento[
 
 export function pendientesDe(contenido: string): string[] {
   const vistos = new Set<string>();
-  for (const m of contenido.matchAll(/\[COMPLETAR:\s*([^\]]+)\]/g)) vistos.add(m[1].trim());
+  for (const m of contenido.matchAll(PATRON_COMPLETAR)) vistos.add(textoPendiente(m));
   return [...vistos];
+}
+
+/** El modelo a veces deja la marca sin descripción: así no se perdería de la lista. */
+export function completarMarcas(contenido: string): string {
+  return contenido.replace(/\[(COMPLETAR|PENDIENTE|ACLARAR CON LA ENTIDAD|SUGERENCIA POR VERIFICAR)\]/g, "[$1: sin detalle, revisa este punto]");
+}
+
+/**
+ * RF-125 · Separa el contenido de una sección en texto y tablas. Una tabla son
+ * líneas seguidas que empiezan y terminan en "|"; la primera es el encabezado.
+ */
+export type BloqueContenido = { tipo: "texto"; texto: string } | { tipo: "tabla"; filas: string[][] };
+
+export function bloquesDe(contenido: string): BloqueContenido[] {
+  const bloques: BloqueContenido[] = [];
+  let texto: string[] = [];
+  let filas: string[][] = [];
+  const cerrarTexto = () => {
+    if (texto.join("\n").trim()) bloques.push({ tipo: "texto", texto: texto.join("\n").replace(/^\n+|\n+$/g, "") });
+    texto = [];
+  };
+  const cerrarTabla = () => {
+    if (filas.length) bloques.push({ tipo: "tabla", filas });
+    filas = [];
+  };
+  for (const linea of contenido.split("\n")) {
+    const l = linea.trim();
+    if (l.length > 1 && l.startsWith("|") && l.endsWith("|")) {
+      cerrarTexto();
+      const celdas = l.slice(1, -1).split("|").map((c) => c.trim());
+      // La línea de guiones del formato Markdown no es una fila.
+      if (!celdas.every((c) => /^:?-{2,}:?$/.test(c))) filas.push(celdas);
+    } else {
+      cerrarTabla();
+      texto.push(linea);
+    }
+  }
+  cerrarTexto();
+  cerrarTabla();
+  return bloques;
 }

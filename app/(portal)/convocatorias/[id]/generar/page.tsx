@@ -22,6 +22,7 @@ import { CompletitudBadge } from "@/components/CompletitudProyecto";
 import { Chip } from "@/components/ui/Chip";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { TerminosReferencia } from "@/components/documentos/TerminosReferencia";
 
 const MENSAJES_CARGA = [
   "Leyendo los términos de referencia…",
@@ -150,9 +151,14 @@ export default function GenerarDocumentoPage({ params }: { params: Promise<{ id:
           <p className="mt-1.5 max-w-sm text-sm text-rose">
             {error}
           </p>
-          <Button variant="danger" className="mt-5" onClick={iniciarGeneracion}>
-            <RotateCcw className="h-4 w-4" /> Reintentar
-          </Button>
+          <div className="mt-5 flex gap-3">
+            <Button variant="ghost" onClick={() => setError(null)}>
+              Revisar proyecto y términos
+            </Button>
+            <Button variant="danger" onClick={iniciarGeneracion}>
+              <RotateCcw className="h-4 w-4" /> Reintentar
+            </Button>
+          </div>
         </div>
       ) : proyectos.length === 0 ? (
         <EmptyState
@@ -224,6 +230,8 @@ export default function GenerarDocumentoPage({ params }: { params: Promise<{ id:
               </p>
             </div>
           )}
+
+          <TerminosReferencia convocatoriaId={convocatoria.id} />
 
           <p className="mt-6 text-xs text-ink-3">
             El contenido del proyecto y de la convocatoria se procesa con un proveedor externo de IA. El documento es

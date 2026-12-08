@@ -89,7 +89,8 @@ const contexto = contextoGeneracion({
     coberturaNacional: true, departamentos: [], ubicacion: "", fechaApertura: null, fechaCierre: "2026-12-31",
     estado: "publicada", categorias: [], documentos: [], requisitos: [],
   },
-  adjuntos: [{ nombre: "TDR", tipo: "términos de referencia", texto: "Contenido" }],
+  terminos: { empresa: [], plataforma: [{ nombre: "TDR", tipo: "términos de referencia", texto: "Contenido" }], fechaPlataforma: "2026-01-01", confianzaPlataforma: "alta" },
+  hoy: "2026-01-02",
 });
 ok(/<documento_de_la_entidad>[\s\S]*Contenido[\s\S]*<\/documento_de_la_entidad>/.test(contexto), "RNF-31: el TDR va dentro del bloque de datos");
 ok(contexto.includes("Monto de financiación que busca: (sin dato)") && contexto.includes("(la entidad no lo informa)"),

@@ -179,7 +179,7 @@ begin
   v_p2 := public.crear_version_plantilla_proyecto(v_texto, 'gpt-5.4-mini', 0.75, 4.5);
   select version, activa into v_n, v_ok from public.plantillas_proyecto where id = v_p2;
   v_res := v_res || format(E'\n%s RF-99: el administrador crea la versión siguiente, inactiva -> v%s, activa %s',
-    case when v_n = 2 and not v_ok then 'OK   ' else 'FALLA' end, v_n, v_ok);
+    case when v_n = (select max(version) from public.plantillas_proyecto) and not v_ok then 'OK   ' else 'FALLA' end, v_n, v_ok);
   begin update public.plantillas_proyecto set contenido = v_texto || 'x' where id = v_p1; get diagnostics v_n = row_count; v_o := 'filas ' || v_n;
   exception when others then v_o := sqlstate; end;
   v_res := v_res || format(E'\n%s RF-99: nadie edita una versión desde el cliente -> %s',

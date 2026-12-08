@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, PencilLine, Sparkles, X } from "lucide-react";
-import type { PropuestaProyecto } from "@/lib/types";
+import type { Diagnostico, PropuestaProyecto, RespuestaPrecision } from "@/lib/types";
 import { textoCreditos, useCreditos, usePlanEfectivo, useTarifas } from "@/lib/hooks";
 import { AvisoFuncionBloqueada } from "@/components/plan/FuncionBloqueada";
 import { FUNCIONES } from "@/lib/planes";
@@ -48,7 +48,10 @@ export function AsistenteProyecto({
   const enVivo = useSyncExternalStore(sinSuscripcion, dictadoEnVivoDisponible, () => false);
   const [error, setError] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
-  const [etapa, setEtapa] = useState<"armando" | "guardando">("armando");
+  const [etapa, setEtapa] = useState<"revisando" | "armando" | "guardando">("armando");
+  // RF-123: las preguntas de precisión, si la idea tiene vacíos.
+  const [diagnostico, setDiagnostico] = useState<Diagnostico | null>(null);
+  const [respuestas, setRespuestas] = useState<string[]>([]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,19 +71,46 @@ export function AsistenteProyecto({
     });
   };
 
-  const crear = async () => {
+  // Primer paso: diagnóstico sin créditos. Sin preguntas, o si falla, se crea de una vez.
+  const revisar = async () => {
     setError(null);
     if (largo < MIN) {
       setError("Cuéntanos un poco más: qué hace el proyecto, para quién, dónde y cuánto necesitas.");
       return;
     }
     setCreando(true);
+    setEtapa("revisando");
+    const r = await fetch("/api/proyectos/preguntas", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ explicacion }),
+    }).catch(() => null);
+    const json = r ? await r.json().catch(() => ({})) : {};
+    const d = r?.ok ? (json.datos as Diagnostico) : null;
+    if (d && d.preguntas.length > 0) {
+      setDiagnostico(d);
+      setRespuestas(d.preguntas.map(() => ""));
+      setCreando(false);
+      return;
+    }
+    // Un rechazo de plan, saldo o tasa también lo daría crear: se muestra aquí.
+    if (r && [401, 402, 403].includes(r.status)) {
+      setError(json.error ?? "No puedes usar la IA en este momento.");
+      setCreando(false);
+      return;
+    }
+    await crear([]);
+  };
+
+  const crear = async (contestadas: RespuestaPrecision[]) => {
+    setError(null);
+    setCreando(true);
     setEtapa("armando");
     try {
       const r = await fetch("/api/proyectos/estructurar", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ explicacion }),
+        body: JSON.stringify({ explicacion, respuestas: contestadas }),
       });
       const json = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -133,6 +163,80 @@ export function AsistenteProyecto({
           <div className="mt-6 flex justify-end">
             <Button variant="primary" onClick={onManual}>
               <PencilLine className="h-4 w-4" /> Llenar el formulario a mano
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (diagnostico) {
+    const contestadas = diagnostico.preguntas
+      .map((pregunta, i) => ({ pregunta, respuesta: respuestas[i]?.trim() ?? "" }))
+      .filter((x) => x.respuesta);
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Preguntas sobre tu proyecto"
+          className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-md border border-line bg-surface p-6 shadow-card"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="font-display text-lg font-semibold text-ink">Antes de formular</h3>
+            <button onClick={onClose} disabled={creando} className="text-ink-3 hover:text-ink disabled:opacity-40" aria-label="Cerrar">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <p className="text-sm leading-[1.6] text-ink-2">{diagnostico.resumen}</p>
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {diagnostico.dimensiones.map((d) => (
+              <li
+                key={d.nombre}
+                className={`rounded-[4px] px-2 py-1 text-xs ${d.estado === "completa" ? "bg-surface-2 text-ink-2" : "bg-amber/10 text-amber-ink"}`}
+              >
+                {d.nombre}: {d.estado}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-xs text-ink-3">Responde las que puedas. Lo que dejes en blanco queda marcado como pendiente.</p>
+          <ol className="mt-2 space-y-3">
+            {diagnostico.preguntas.map((p, i) => (
+              <li key={p}>
+                <label htmlFor={`pregunta-${i}`} className="mb-1 block text-sm font-semibold text-ink">
+                  {i + 1}. {p}
+                </label>
+                <textarea
+                  id={`pregunta-${i}`}
+                  rows={2}
+                  maxLength={2000}
+                  disabled={creando}
+                  value={respuestas[i] ?? ""}
+                  onChange={(e) => setRespuestas((a) => a.map((v, j) => (j === i ? e.target.value : v)))}
+                  className="block w-full resize-y rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-pri disabled:bg-surface-2"
+                />
+              </li>
+            ))}
+          </ol>
+          {error && (
+            <p role="alert" className="mt-3 rounded-[4px] bg-rose-soft px-3 py-2.5 text-sm text-rose">
+              {error}
+            </p>
+          )}
+          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <Button variant="ghost" onClick={() => setDiagnostico(null)} disabled={creando}>
+              Volver a mi explicación
+            </Button>
+            <Button variant="primary" onClick={() => crear(contestadas)} disabled={creando || sinCredito}>
+              {creando ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> {etapa === "guardando" ? "Guardando…" : "Armando tu proyecto…"}
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" /> {contestadas.length ? "Crear proyecto" : "Crear sin responder"} · {textoCreditos(costo)}
+                </>
+              )}
             </Button>
           </div>
         </div>
@@ -205,10 +309,10 @@ export function AsistenteProyecto({
           <Button variant="ghost" onClick={onManual} disabled={creando}>
             <PencilLine className="h-4 w-4" /> Llenar el formulario a mano
           </Button>
-          <Button variant="primary" onClick={crear} disabled={creando || sinCredito || largo === 0}>
+          <Button variant="primary" onClick={revisar} disabled={creando || sinCredito || largo === 0}>
             {creando ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" /> {etapa === "armando" ? "Armando tu proyecto…" : "Guardando…"}
+                <Loader2 className="h-4 w-4 animate-spin" /> {etapa === "revisando" ? "Revisando tu idea…" : etapa === "armando" ? "Armando tu proyecto…" : "Guardando…"}
               </>
             ) : (
               <>

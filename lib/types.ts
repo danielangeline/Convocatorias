@@ -868,3 +868,24 @@ export interface TarifasIA {
 }
 
 export const TARIFAS_POR_DEFECTO: TarifasIA = { generacion: 100, estructuracion: 50, ajuste: 10, edicion_apartado: 10 };
+
+/** RF-123 · Diagnóstico de la idea y preguntas de precisión (CU-43). */
+export type EstadoDimension = "completa" | "parcial" | "ausente";
+
+export interface Diagnostico {
+  resumen: string;
+  dimensiones: { nombre: string; estado: EstadoDimension }[];
+  preguntas: string[];
+}
+
+export interface RespuestaPrecision {
+  pregunta: string;
+  respuesta: string;
+}
+
+/** RF-124 · TdR disponibles para generar el documento de una convocatoria. */
+export interface TerminosDisponibles {
+  propios: { id: string; nombre: string; creadoAt: string }[];
+  plataforma: { nombre: string; fecha: string }[];
+  confianza: "alta" | "media";
+}

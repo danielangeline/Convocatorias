@@ -108,7 +108,16 @@ try {
   ok(reservas === 0, "RN-17: la reserva del fallo se libera");
 
   // --- Estructurar (RF-96) -----------------------------------------------------------
-  const r = await api(e1, "POST", "/api/proyectos/estructurar", { explicacion: EXPLICACION });
+  // RF-123: diagnóstico y preguntas, sin créditos.
+  const q = await api(e1, "POST", "/api/proyectos/preguntas", { explicacion: EXPLICACION });
+  ok(q.status === 200 && q.json?.datos?.preguntas?.length === 2 && q.json.datos.dimensiones.length === 5, `RF-123: diagnóstico con preguntas (${q.status})`);
+  const completa = await api(e1, "POST", "/api/proyectos/preguntas", { explicacion: `${EXPLICACION} IDEA_COMPLETA_PRUEBA` });
+  ok(completa.json?.datos?.preguntas?.length === 0, "RF-123: con menos de dos dimensiones incompletas no pregunta");
+  const cd = await consumos(e1.id, "diagnostico");
+  ok(cd.length === 2 && cd.every((x) => x.exito && !x.credito_descontado) && (await usados(e1.id)) === 0, "RF-123, RF-52: queda el consumo y no cobra");
+  ok((await api(c, "POST", "/api/proyectos/preguntas", { explicacion: EXPLICACION })).status === 403, "RNF-30: el consultor no -> 403");
+
+  const r = await api(e1, "POST", "/api/proyectos/estructurar", { explicacion: EXPLICACION, respuestas: [{ pregunta: "¿Quién ejecuta?", respuesta: "La asociación." }] });
   const p = r.json?.datos;
   ok(r.status === 200 && p?.descripcion === EXPLICACION && p?.nombre, `RF-96: devuelve la propuesta (${r.status})`);
   const { data: activas } = await svc.from("categorias").select("id").eq("activa", true);
