@@ -41,7 +41,7 @@ De implementación: la elegibilidad no detiene la generación para preguntar si 
 
 ## Hallazgos no planificados
 
-- 16 cuentas `admin.carga.*@example.com` en la base de producción.
+- Las 16 cuentas `admin.carga.*@example.com` (administradoras, de pruebas de carga masiva) **se borraron el 8-dic** con autorización del Product Owner. Antes se vaciaron `creado_por` y `publicado_por` en 165 convocatorias; el catálogo quedó igual (103 en la API de producción antes y después, contenido idéntico). El vínculo anterior (RNF-11) queda en `docs/incidentes/2026-12-08-autoria-cuentas-de-prueba.csv`. Quedan 2 administradores.
 - Archivos de `tdr-empresa` sin limpieza al borrar cuenta o convocatoria.
 - Convocatoria DEVCOM BAA con nombre de persona como entidad.
 

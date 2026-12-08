@@ -395,7 +395,7 @@ Detalle en [`docs/bitacora/2026-09-24-sesion-020.md`](docs/bitacora/2026-09-24-s
 
 ## Lo siguiente
 
-**Del Product Owner (sesión 047):** (1) probar con un proyecto y un TdR reales y abrir el Word exportado; (2) revisar si 100 créditos por documento siguen cubriendo el costo nuevo; (3) decidir si se borran las 16 cuentas `admin.carga.*@example.com`.
+**Del Product Owner (sesión 047):** (1) probar con un proyecto y un TdR reales y abrir el Word exportado; (2) revisar si 100 créditos por documento siguen cubriendo el costo nuevo.
 
 **Del Product Owner (cierre del 2-dic):** (1) revisar con su cuenta el logo de los portales, `/mfa` y un `.docx` exportado; (2) fuera del repositorio: plantillas de correo y remitente en Supabase, proyecto y dominio en Vercel, plantilla de IA y planes en el panel; (3) confirmar si `app.fundscout.co` es dominio propio, o quitarlo de la portada; (4) entregar los textos legales, la razón social y el correo de contacto del pie.
 
@@ -549,7 +549,7 @@ Esperan al Product Owner. No bloquean el Sprint 1.
 
 ## Hallazgos no planificados
 
-- **(Sesión 047) Importante:** 16 cuentas `admin.carga.*@example.com` con rol administrador, sin MFA, siguen en producción. El Product Owner autorizó borrarlas (8-dic), pero **ninguna se borró**: son `creado_por` o `publicado_por` de 165 convocatorias reales del catálogo. Falta decidir entre vaciar esos dos campos y borrarlas, o bloquearlas conservando el historial.
+- ~~**(Sesión 047)** cuentas de prueba con rol administrador~~ — **resuelto.** Las 16 cuentas `admin.carga.*@example.com` (administradoras, de pruebas de carga masiva) **se borraron el 8-dic** con autorización del Product Owner. Antes se vaciaron `creado_por` y `publicado_por` en 165 convocatorias; el catálogo quedó igual (103 en la API de producción antes y después, contenido idéntico). El vínculo anterior (RNF-11) queda en `docs/incidentes/2026-12-08-autoria-cuentas-de-prueba.csv`. Quedan 2 administradores.
 - **(Sesión 047)** Al borrar una cuenta o una convocatoria, las filas de `tdr_empresa` caen en cascada pero los archivos quedan en el bucket `tdr-empresa`.
 - **(Sesión 047)** Una convocatoria del catálogo (DEVCOM BAA) tiene el nombre de una persona como entidad convocante.
 - **(Sesión 046)** `supabase/tests/paises_y_moneda.sql` falla en 2 comprobaciones que dependen de los datos y no del código: supone que no hay tasa USD (hay una desde el 4-nov) y que toda convocatoria previa admite a Colombia (la carga de la 041 trajo 50 que no). Reescribirlas con datos propios.
